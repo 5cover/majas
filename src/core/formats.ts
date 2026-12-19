@@ -2,13 +2,18 @@ import * as Filesystem from '../formats/Filesystem.js'
 import * as IR from '../formats/IR.js'
 import * as Markdown from '../formats/Markdown.js'
 import * as Nul from '../formats/Nul.js'
-import type { Format, Options, OptionsSchema } from './Format.js'
+import type { Format, InputPipeline, Options, OptionsSchema } from './Format.js'
+import DiagnosticError from './DiagnosticError.js'
+import { inventory } from '../discovery.js'
+import { openDiskCorpus, portableRoot, type DiskCorpus } from '../diskCorpus.js'
+import { compileSelection } from '../glob.js'
+import { isAbsolute, relative, resolve, sep } from 'path'
 import { Ajv, type Schema } from 'ajv'
 import { wrapValidatorAsTypeGuard } from 'json-schema-to-ts'
 import { decodeRawInput } from './Formatter.js'
 import * as fstree from '../fstree.js'
 import { stdout } from 'process'
-import { createWriteStream } from 'fs'
+import { writeFile } from 'fs/promises'
 import squrlyFormat from 'squrly-format'
 import { map } from '../util/misc.js'
 import { ensureTrailingNewline } from '../util/string.js'
@@ -125,6 +130,67 @@ const optionSchemas = {
   },
 } as const satisfies Record<string, Schema>
 
+const patternList = (description: string) => ({ type: 'array', items: { type: 'string' }, description }) as const
+
+const fsDiscoveryOptions = {
+  include: patternList(
+    'Discovery pattern selecting root-relative file paths (picomatch syntax; dotfiles match). Without any, every file is selected.'
+  ),
+  exclude: patternList('Discovery pattern removing selected file paths; excludes win over includes.'),
+  'no-git': {
+    type: 'boolean',
+    description: 'Do not filter discovery with Git, which otherwise omits ignored untracked files.',
+  },
+} as const satisfies OptionsSchema
+
+const discoveryOptions = Object.keys(fsDiscoveryOptions)
+
+const fsInputOptions = {
+  ...optionSchemas.fs,
+  mode: {
+    enum: ['document', 'literal', 'tree'],
+    description:
+      'Read a document layout, individual files with their text (literal), or file and directory paths without reading files (tree).',
+    default: 'document',
+  },
+  ...fsDiscoveryOptions,
+} as const satisfies OptionsSchema
+
+function inventoryPipeline(
+  mode: 'literal' | 'tree',
+  options: { include?: string[]; exclude?: string[]; 'no-git'?: boolean }
+): InputPipeline {
+  const git = options['no-git'] ? 'off' : 'auto'
+  let opened: { root: string; corpus: DiskCorpus } | undefined
+  return {
+    async parse(input) {
+      if (typeof input !== 'string')
+        throw new DiagnosticError([`filesystem ${mode} mode requires a directory path argument`])
+      const root = resolve(input)
+      const corpus = await openDiskCorpus(root, git)
+      opened = { root, corpus }
+      return {
+        format: filesystemFormat(),
+        root: inventory(corpus, {
+          mode,
+          root: portableRoot(root),
+          include: options.include,
+          exclude: options.exclude,
+          git,
+        }),
+      }
+    },
+    async claims(path) {
+      if (!opened) return false
+      const rel = relative(opened.root, path)
+      if (rel === '' || rel === '..' || rel.startsWith('..' + sep) || isAbsolute(rel)) return false
+      const selected = compileSelection(options)
+      const posixPath = rel.split(sep).join('/')
+      return typeof selected === 'function' && selected(posixPath) && !(await opened.corpus.ignoresNew(posixPath))
+    },
+  }
+}
+
 const formats = [
   {
     displayName: 'IR',
@@ -189,9 +255,25 @@ const formats = [
     aliases: ['fs'],
     fileExtensions: [],
     input: {
-      accepts: 'a filesystem path',
-      options: optionSchemas.fs,
-      create(options) {
+      accepts:
+        'a filesystem path, read as a document layout by default, or as individual files (mode literal) or their paths alone (mode tree)',
+      options: fsInputOptions,
+      create({ mode, ...options }) {
+        const supplied = Object.keys(options)
+        if (mode === 'literal' || mode === 'tree') {
+          const incompatible = supplied.filter(key => !discoveryOptions.includes(key))
+          if (incompatible.length)
+            throw new DiagnosticError([
+              `filesystem ${mode} mode does not interpret documents; it cannot be combined with ${incompatible.map(k => `--in-${k}`).join(', ')}`,
+            ])
+          return inventoryPipeline(mode, parseOptions(options, fsDiscoveryOptions))
+        }
+        if (mode !== undefined && mode !== 'document') parseOptions({ mode }, fsInputOptions)
+        const discovery = supplied.filter(key => discoveryOptions.includes(key))
+        if (discovery.length)
+          throw new DiagnosticError([
+            `${discovery.map(k => `--in-${k}`).join(', ')} only applies to discovery; use --in-mode literal or --in-mode tree`,
+          ])
         const fsFormatter = new Filesystem.default(filesystemFormat(), filesystemOptions(options))
         const encoding = parseOptions(options, optionSchemas.fs).encoding
         return {
@@ -272,13 +354,9 @@ function filesystemOptions(options: Readonly<Options>) {
 }
 
 async function textEmit(location: string | undefined, output: string, trailingNewline: boolean) {
-  const f = location === undefined ? stdout : createWriteStream(location)
-  await new Promise<void>((resolve, reject) => {
-    f.once('error', reject)
-    f.write(trailingNewline ? ensureTrailingNewline(output) : output, error => (error ? reject(error) : resolve()))
-  })
-  if (f !== stdout)
-    await new Promise<void>((resolve, reject) => f.end((error?: Error | null) => (error ? reject(error) : resolve())))
+  const data = trailingNewline ? ensureTrailingNewline(output) : output
+  if (location === undefined) stdout.write(data)
+  else await writeFile(location, data)
 }
 
 function parseOptions<Schema extends OptionsSchema>(options: unknown, schema: Schema) {

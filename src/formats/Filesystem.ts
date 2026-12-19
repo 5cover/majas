@@ -7,6 +7,7 @@ import { FormatterBase } from '../core/Formatter.js'
 import type IRNode from '../core/IRNode.js'
 import type { FSTree } from '../fstree.js'
 import { normalizePartial } from '../util/misc.js'
+import { compareCodePoints as compare } from '../util/string.js'
 
 export interface FSTreeNode {
   title: string
@@ -33,13 +34,6 @@ export const DefaultOptions = {
   trailingNewline: false,
   filename: title => title,
 } as const satisfies Options
-
-function compare(a: string, b: string): number {
-  const left = Array.from(a, c => c.codePointAt(0)!)
-  const right = Array.from(b, c => c.codePointAt(0)!)
-  for (let i = 0; i < Math.min(left.length, right.length); i++) if (left[i] !== right[i]) return left[i] - right[i]
-  return left.length - right.length
-}
 
 export default class Filesystem extends FormatterBase<FSTreeNode, FSTree> {
   private readonly options: Readonly<Options>

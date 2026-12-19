@@ -6,6 +6,9 @@ import type Document from './core/Document.js'
 import type { Format, Options, OptionsSchema } from './core/Format.js'
 
 import formats from './core/formats.js'
+import { inventory, type InventoryOptions } from './discovery.js'
+import type { Corpus } from './corpus.js'
+import type { PublicationMetadata } from './publication.js'
 import Markdown from './formats/Markdown.js'
 import IR from './formats/IR.js'
 import Filesystem from './formats/Filesystem.js'
@@ -41,6 +44,16 @@ export function parseFilesystem(input: FSTreeNode, options?: Partial<FilesystemO
 export function emitFilesystem(document: Document<AnyMetadata>, options?: Partial<FilesystemOptions>): FSTree {
   return new Filesystem(formats[2], options).emit(document)
 }
+
+/** Inventories a corpus as an ordered tree with path provenance; literal mode adds the exact text of each file. */
+export function parseInventory(corpus: Corpus, options: InventoryOptions): Document<PublicationMetadata> {
+  return { format: formats[2], root: inventory(corpus, options) }
+}
+
+export { treeCorpus } from './corpus.js'
+export type { Corpus, CorpusEntry, EntryKind } from './corpus.js'
+export type { InventoryOptions } from './discovery.js'
+export { default as DiagnosticError } from './core/DiagnosticError.js'
 
 export function parseNul(): Document {
   return Nul.parse(formats[3])
