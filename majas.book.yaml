@@ -1,0 +1,83 @@
+title: majas
+description: The majas converter, read from its intermediate representation outward. Each test follows the code it constrains.
+style:
+  exhaustive: true
+  hierarchy: descendants
+include:
+  - 'src/**/*.ts'
+  - 'test/**/*.ts'
+  - 'scripts/**'
+  - 'templates/**'
+  - 'schemas/*.json'
+exclude:
+  - src/templates.generated.ts
+presentation:
+  lineNumbers: true
+  highlighting: true
+navigation:
+  toc: true
+  tocDepth: 2
+contents:
+  Overview:
+    '': { path: null }
+    README.md:
+    AGENTS.md:
+  The intermediate representation:
+    '': { path: null }
+    src/core/IRNode.ts:
+    src/core/Json.ts:
+    src/core/Document.ts:
+    src/formats/IR.ts:
+    test/formats/IR.test.ts:
+    test/types/metadata.types.ts:
+    test/testing.ts:
+  Formats and the command line:
+    '': { path: null }
+    src/core/Format.ts:
+    src/core/Formatter.ts:
+    src/core/ParseError.ts:
+    src/core/DiagnosticError.ts:
+    src/core/formats.ts:
+    src/cli.ts:
+    src/util/misc.ts:
+    test/util/misc.test.ts:
+    src/index.ts:
+    test/conversion.test.ts:
+  Markdown and document layouts:
+    '': { path: null }
+    src/formats/Markdown.ts:
+    test/formats/Markdown.test.ts:
+    src/formats/Filesystem.ts:
+    test/formats/Filesystem.test.ts:
+    src/fstree.ts:
+    test/fstree.test.ts:
+    test/testfs.ts:
+    src/util/string.ts:
+    test/util/string.test.ts:
+    src/formats/Nul.ts:
+  Corpus and discovery:
+    '': { path: null }
+    src/corpus.ts:
+    src/glob.ts:
+    test/glob.test.ts:
+    src/discovery.ts:
+    test/discovery.test.ts:
+    src/diskCorpus.ts:
+    test/diskCorpus.test.ts:
+  Compositions:
+    '': { path: null }
+    src/publication.ts:
+    schemas/composition.schema.json:
+    src/formats/Composition.ts:
+    test/formats/Composition.test.ts:
+    test/composition.cli.test.ts:
+  Typst publication:
+    '': { path: null }
+    src/formats/Typst.ts:
+    templates/prelude.typ:
+    templates/traversal.typ:
+    templates/preambles/default.typ:
+    templates/preambles/book.typ:
+    scripts/embed-templates.ts:
+    test/formats/Typst.test.ts:
+    test/typst.compile.test.ts:

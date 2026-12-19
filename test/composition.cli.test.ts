@@ -110,6 +110,11 @@ describe('composition CLI', () => {
     assert.equal(after.stdout, before.stdout)
   })
 
+  it('keeps the self-hosted edition of majas complete', () => {
+    const result = cli(join(import.meta.dirname, '..'), ['majas.book.yaml', '-4', 'comp', '--check'])
+    assert.equal(result.status, 0, `${result.stderr}\nPlace new files in majas.book.yaml.`)
+  })
+
   it('rejects a missing root directory', () => {
     const result = cli(base, ['-4', 'comp', '--check'], 'root: nowhere\ncontents: {}\n')
     assert.match(result.stderr, /root '.*nowhere' is not an existing directory/)

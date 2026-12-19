@@ -50,7 +50,9 @@
     "lint": "eslint",
     "build": "pnpm run templates && tsc -p tsconfig.build.json --incremental",
     "prepublishOnly": "pnpm run build",
-    "templates": "tsx scripts/embed-templates.ts"
+    "templates": "tsx scripts/embed-templates.ts",
+    "book:check": "tsx src/cli.ts majas.book.yaml -4 comp --check",
+    "book": "tsx src/cli.ts majas.book.yaml -4 comp -2 typ --out-preamble book -o majas.typ"
   },
   "devDependencies": {
     "@eslint/compat": "^2.1.1",

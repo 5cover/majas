@@ -35,3 +35,6 @@ coverage/
 
 **/*.js.map
 **/*.tsbuildinfo
+# Self-hosted edition (pnpm run book)
+majas.typ
+majas.pdf
