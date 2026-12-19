@@ -3,25 +3,43 @@ import type { Raw } from './Formatter.js'
 import type Document from './Document.js'
 import type IRNode from './IRNode.js'
 
-export type Options = Partial<Record<string, string | number | true>>
+export type OptionValue = string | number | true | readonly (string | number)[]
+
+export type Options = Partial<Record<string, OptionValue>>
 
 export type OptionsSchema = Record<string, JSONSchema>
+
+export interface InputPipeline {
+  parse(input: Raw): Promise<Document>
+  /** Whether a file created at this absolute path would become part of the input this pipeline just read. */
+  claims?(path: string): Promise<boolean>
+}
+
+export interface OutputPipeline {
+  emit(output: Document, location: string | undefined, trailingNewline?: boolean): Promise<void>
+}
+
+export interface InputCapability {
+  accepts: string
+  options: OptionsSchema
+  ignoresInput?: true
+  create(options: Readonly<Options>): InputPipeline
+}
+
+export interface OutputCapability {
+  emits: string
+  options: OptionsSchema
+  create(options: Readonly<Options>): OutputPipeline
+}
 
 export interface Format {
   displayName: string
   aliases: readonly string[]
   fileExtensions: readonly string[]
-  /** Maps from options to their description/format, etc. to display in help output. */
-  optionsSchema: OptionsSchema
-  accepts: string
-  emits: string
-  ignoresInput?: true
+  /** Present when the format can be read. */
+  input?: InputCapability
+  /** Present when the format can be written. */
+  output?: OutputCapability
   serializeSection?: (node: IRNode, relativeHeadings: boolean) => string
   canOmitSectionContent?: (node: IRNode, depth: number) => boolean
-  create(options: Readonly<Options>): Pipeline
-}
-
-interface Pipeline {
-  parse(input: Raw): Document
-  emit(output: Document, location: string | undefined, trailingNewline?: boolean): void
 }

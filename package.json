@@ -83,7 +83,9 @@
     "mdast-util-from-markdown": "^2.1.0",
     "micromark-util-decode-numeric-character-reference": "^2.0.2",
     "sanitize-filename": "^1.6.5",
-    "squrly-format": "^1.0.1"
+    "simple-git": "^4.3.0",
+    "squrly-format": "^1.0.1",
+    "yaml": "^2.9.1"
   },
   "lint-staged": {
     "**/*.{ts,js,json,md}": [

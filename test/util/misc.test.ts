@@ -1,4 +1,5 @@
-import { preprocessOptionsArgs } from '../../src/util/misc.js'
+import formats from '../../src/core/formats.js'
+import { optionKinds, preprocessOptionsArgs, type OptionKinds } from '../../src/util/misc.js'
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
 
@@ -104,6 +105,35 @@ describe('preprocessOptionsArgs', () => {
     assert.deepEqual(result.input, { foo: 'bar' })
     assert.deepEqual(result.output, { type: 'baz' })
     assert.deepEqual(result.args, ['input.txt', 'output.txt'])
+  })
+
+  it('reads values according to option kinds', () => {
+    const kinds: OptionKinds = {
+      input: key => (key === 'flag' ? 'flag' : key === 'list' ? 'list' : key === 'text' ? 'text' : 'any'),
+      output: key => (key === 'flag' ? 'flag' : 'any'),
+    }
+    const result = preprocessOptionsArgs(
+      ['--in-flag', '-2', 'md', '--in-list', '10', '--in-list', 'b', '--in-text', '0', '--out-flag', 'file', '-i5', '3'],
+      kinds
+    )
+    assert.deepEqual(result.input, { flag: true, list: ['10', 'b'], text: '0', '5': 3 })
+    assert.deepEqual(result.output, { flag: true })
+    assert.deepEqual(result.args, ['-2', 'md', 'file'])
+  })
+
+  it('leaves a list option without a value invalid', () => {
+    const result = preprocessOptionsArgs(['--in-list'], { input: () => 'list', output: () => 'any' })
+    assert.deepEqual(result.input, { list: true })
+  })
+
+  it('derives option kinds from format schemas', () => {
+    const kinds = optionKinds(formats)
+    assert.equal(kinds.output('html'), 'flag')
+    assert.equal(kinds.output('replace'), 'text')
+    assert.equal(kinds.output('order'), 'text')
+    assert.equal(kinds.output('space'), 'any')
+    assert.equal(kinds.input('depth'), 'any')
+    assert.equal(kinds.input('unknown'), 'any')
   })
 
   it("doesnt' modify args if no options present", () => {

@@ -2,7 +2,7 @@ import * as Filesystem from '../formats/Filesystem.js'
 import * as IR from '../formats/IR.js'
 import * as Markdown from '../formats/Markdown.js'
 import * as Nul from '../formats/Nul.js'
-import { type Format, type OptionsSchema } from './Format.js'
+import type { Format, Options, OptionsSchema } from './Format.js'
 import { Ajv, type Schema } from 'ajv'
 import { wrapValidatorAsTypeGuard } from 'json-schema-to-ts'
 import { decodeRawInput } from './Formatter.js'
@@ -125,106 +125,159 @@ const optionSchemas = {
   },
 } as const satisfies Record<string, Schema>
 
-export default [
+const formats = [
   {
     displayName: 'IR',
     aliases: [] as string[],
     fileExtensions: [] as string[],
-    optionsSchema: optionSchemas.ir,
-    accepts: 'IRNode JSON',
-    emits: 'IRNode JSON',
-    create(options) {
-      const o = parseOptions(options, optionSchemas.ir)
-      const irFormatter = new IR.default(this, o.space)
-      return {
-        parse(input) {
-          return irFormatter.parse(decodeRawInput(input, o.encoding))
-        },
-        emit(output, location, trailingNewline = true) {
-          textEmit(location, irFormatter.emit(output), trailingNewline)
-        },
-      }
+    input: {
+      accepts: 'IRNode JSON',
+      options: optionSchemas.ir,
+      create(options) {
+        const o = parseOptions(options, optionSchemas.ir)
+        const irFormatter = new IR.default(irFormat())
+        return {
+          parse: async input => irFormatter.parse(decodeRawInput(input, o.encoding)),
+        }
+      },
+    },
+    output: {
+      emits: 'IRNode JSON',
+      options: optionSchemas.ir,
+      create(options) {
+        const o = parseOptions(options, optionSchemas.ir)
+        const irFormatter = new IR.default(irFormat(), o.space)
+        return {
+          emit: async (output, location, trailingNewline = true) =>
+            textEmit(location, irFormatter.emit(output), trailingNewline),
+        }
+      },
     },
   },
   {
     displayName: 'Markdown',
     fileExtensions: ['md', 'markdown', 'mdown', 'mkdn', 'mkd', 'mdwn', 'mkdown', 'ron'],
     aliases: ['md'],
-    optionsSchema: optionSchemas.md,
-    accepts: 'markdown markup text',
-    emits: 'markdown markup text',
     serializeSection: Markdown.serializeSection,
     canOmitSectionContent: Markdown.canOmitSectionContent,
-    create(options) {
-      const o = parseOptions(options, optionSchemas.md)
-      const mdFormatter = new Markdown.default(this, o)
-      return {
-        parse(input) {
-          return mdFormatter.parse(decodeRawInput(input, o.encoding))
-        },
-        emit(output, location, trailingNewline = true) {
-          textEmit(location, mdFormatter.emit(output), trailingNewline)
-        },
-      }
+    input: {
+      accepts: 'markdown markup text',
+      options: optionSchemas.md,
+      create(options) {
+        const o = parseOptions(options, optionSchemas.md)
+        const mdFormatter = new Markdown.default(markdownFormat(), o)
+        return {
+          parse: async input => mdFormatter.parse(decodeRawInput(input, o.encoding)),
+        }
+      },
+    },
+    output: {
+      emits: 'markdown markup text',
+      options: optionSchemas.md,
+      create(options) {
+        const o = parseOptions(options, optionSchemas.md)
+        const mdFormatter = new Markdown.default(markdownFormat(), o)
+        return {
+          emit: async (output, location, trailingNewline = true) =>
+            textEmit(location, mdFormatter.emit(output), trailingNewline),
+        }
+      },
     },
   },
   {
     displayName: 'Filesystem',
     aliases: ['fs'],
     fileExtensions: [],
-    optionsSchema: optionSchemas.fs,
-    accepts: 'a filesystem path',
-    emits: 'a filesystem subtree at the output location or the current directory if unspecified.',
-    create(options) {
-      const o = parseOptions(options, optionSchemas.fs)
-      const fsFormatter = new Filesystem.default(this, {
-        baseDirname: o.basedir,
-        baseFilename: o.basefile,
-        contentFilename: o.content,
-        order: o.order,
-        relativeHeadings: o.relative,
-        trailingNewline: o.newline,
-        invalidFilenameCharReplacement: o.replace,
-        header: map(fmt => (title, index) => squrlyFormat(fmt, { title, index, n: '\n' }), o.header),
-        filename: map(fmt => (title, index) => squrlyFormat(fmt, { title, index, n: '\n' }), o.filename),
-      })
-      return {
-        parse(input) {
-          const title = decodeRawInput(input, o.encoding, (_, input) => input)
-          return fsFormatter.parse({
-            title,
-            children: fstree.read(title, o.encoding),
-          })
-        },
-        emit(output, location, trailingNewline = true) {
-          fstree.write(fsFormatter.emit(output, false), location ?? '.', trailingNewline)
-        },
-      }
+    input: {
+      accepts: 'a filesystem path',
+      options: optionSchemas.fs,
+      create(options) {
+        const fsFormatter = new Filesystem.default(filesystemFormat(), filesystemOptions(options))
+        const encoding = parseOptions(options, optionSchemas.fs).encoding
+        return {
+          async parse(input) {
+            const title = decodeRawInput(input, encoding, (_, input) => input)
+            return fsFormatter.parse({
+              title,
+              children: fstree.read(title, encoding),
+            })
+          },
+        }
+      },
+    },
+    output: {
+      emits: 'a filesystem subtree at the output location or the current directory if unspecified.',
+      options: optionSchemas.fs,
+      create(options) {
+        const fsFormatter = new Filesystem.default(filesystemFormat(), filesystemOptions(options))
+        return {
+          emit: async (output, location, trailingNewline = true) =>
+            fstree.write(fsFormatter.emit(output, false), location ?? '.', trailingNewline),
+        }
+      },
     },
   },
   {
     displayName: 'Nul',
     aliases: [],
     fileExtensions: [],
-    optionsSchema: {},
-    accepts: 'no input (any supplied input is ignored)',
-    emits: 'an empty string',
-    ignoresInput: true,
-    create(options) {
-      parseOptions(options, this.optionsSchema)
-      return {
-        parse: () => Nul.parse(this),
-        emit(output, location) {
-          textEmit(location, Nul.emit(output), false)
-        },
-      }
+    input: {
+      accepts: 'no input (any supplied input is ignored)',
+      options: {},
+      ignoresInput: true,
+      create(options) {
+        parseOptions(options, {})
+        return { parse: async () => Nul.parse(nulFormat()) }
+      },
+    },
+    output: {
+      emits: 'an empty string',
+      options: {},
+      create(options) {
+        parseOptions(options, {})
+        return { emit: async (output, location) => textEmit(location, Nul.emit(output), false) }
+      },
     },
   },
 ] as const satisfies Format[]
 
-function textEmit(location: string | undefined, output: string, trailingNewline: boolean) {
+export default formats
+
+function irFormat(): Format {
+  return formats[0]
+}
+function markdownFormat(): Format {
+  return formats[1]
+}
+function filesystemFormat(): Format {
+  return formats[2]
+}
+function nulFormat(): Format {
+  return formats[3]
+}
+
+function filesystemOptions(options: Readonly<Options>) {
+  const o = parseOptions(options, optionSchemas.fs)
+  return {
+    baseDirname: o.basedir,
+    baseFilename: o.basefile,
+    contentFilename: o.content,
+    order: o.order,
+    relativeHeadings: o.relative,
+    trailingNewline: o.newline,
+    invalidFilenameCharReplacement: o.replace,
+    header: map(fmt => (title?: string, index?: number) => squrlyFormat(fmt, { title, index, n: '\n' }), o.header),
+    filename: map(fmt => (title: string, index?: number) => squrlyFormat(fmt, { title, index, n: '\n' }), o.filename),
+  }
+}
+
+async function textEmit(location: string | undefined, output: string, trailingNewline: boolean) {
   const f = location === undefined ? stdout : createWriteStream(location)
-  f.write(trailingNewline ? ensureTrailingNewline(output) : output)
+  await new Promise<void>((resolve, reject) => {
+    f.once('error', reject)
+    f.write(trailingNewline ? ensureTrailingNewline(output) : output, error => (error ? reject(error) : resolve()))
+  })
+  if (f !== stdout) await new Promise<void>((resolve, reject) => f.end((error?: Error | null) => (error ? reject(error) : resolve())))
 }
 
 function parseOptions<Schema extends OptionsSchema>(options: unknown, schema: Schema) {
