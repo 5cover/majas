@@ -8,6 +8,7 @@ import formats from './core/formats.js'
 import Markdown from './formats/Markdown.js'
 import IR from './formats/IR.js'
 import Filesystem from './formats/Filesystem.js'
+import * as Nul from './formats/Nul.js'
 import type { Options as MarkdownOptions } from './formats/Markdown.js'
 import type { FSTreeNode, Options as FilesystemOptions } from './formats/Filesystem.js'
 import type { FSTree } from './fstree.js'
@@ -39,5 +40,11 @@ export function parseFilesystem(input: FSTreeNode, options?: Partial<FilesystemO
 export function emitFilesystem(document: Document, options?: Partial<FilesystemOptions>): FSTree {
   return new Filesystem(formats[2], options).emit(document)
 }
+
+export function parseNul(): Document {
+  return Nul.parse(formats[3])
+}
+
+export { emit as emitNul } from './formats/Nul.js'
 
 export type { IRNode, Document, Format, Options, OptionsSchema, MarkdownOptions, FilesystemOptions, FSTreeNode, FSTree }

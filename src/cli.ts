@@ -63,7 +63,8 @@ if (o.to === undefined) {
   if (outFormat.displayName === 'Filesystem' && formatOptions.output.newline !== undefined) {
     program.error('Filesystem output always adds a trailing newline by default; use -n to suppress it')
   }
-  const ir = sourceFormat.create(formatOptions.input).parse(program.args[0] ?? (await readFromStdin()))
+  const input = sourceFormat.create(formatOptions.input)
+  const ir = input.parse(sourceFormat.ignoresInput ? '' : (program.args[0] ?? (await readFromStdin())))
   outFormat.create(formatOptions.output).emit(ir, o.out, o.newline)
 }
 
@@ -78,23 +79,21 @@ Note: format names are case-insensitive.\n` +
 }
 
 function formatHelp(format: Format) {
-  const options = map(opts => {
-    const optEntries = Object.entries(opts)
-    const maxLength = Math.max(...optEntries.map(([k]) => k.length))
-    return optEntries.map(([option, schema]) => {
-      const desc =
-        typeof schema === 'object' &&
-        schema.description + (schema.default ? ` (default value: ${String(schema.default)})` : '')
-      return desc ? `${option.padEnd(maxLength)}  ${desc}` : option
-    })
-  }, format.optionsSchema) ?? ['(no options)']
+  const optEntries = Object.entries(format.optionsSchema)
+  const maxLength = Math.max(0, ...optEntries.map(([k]) => k.length))
+  const options = optEntries.map(([option, schema]) => {
+    const desc =
+      typeof schema === 'object' &&
+      schema.description + (schema.default ? ` (default value: ${String(schema.default)})` : '')
+    return desc ? `${option.padEnd(maxLength)}  ${desc}` : option
+  })
   return `\nHelp for format ${o.help}:
   ${[format.displayName, ...format.aliases].join(', ')}
   Accepts: ${format.accepts}
   Emits: ${format.emits}
 
 ${o.help} options:
-  ${options.join('\n  ')}\n`
+  ${options.length ? options.join('\n  ') : '(no options)'}\n`
 }
 
 function invalidFormatMsg(format: string) {

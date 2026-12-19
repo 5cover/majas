@@ -1,6 +1,7 @@
 import * as Filesystem from '../formats/Filesystem.js'
 import * as IR from '../formats/IR.js'
 import * as Markdown from '../formats/Markdown.js'
+import * as Nul from '../formats/Nul.js'
 import { type Format, type OptionsSchema } from './Format.js'
 import { Ajv, type Schema } from 'ajv'
 import { wrapValidatorAsTypeGuard } from 'json-schema-to-ts'
@@ -198,6 +199,24 @@ export default [
         },
         emit(output, location, trailingNewline = true) {
           fstree.write(fsFormatter.emit(output, false), location ?? '.', trailingNewline)
+        },
+      }
+    },
+  },
+  {
+    displayName: 'Nul',
+    aliases: [],
+    fileExtensions: [],
+    optionsSchema: {},
+    accepts: 'no input (any supplied input is ignored)',
+    emits: 'an empty string',
+    ignoresInput: true,
+    create(options) {
+      parseOptions(options, this.optionsSchema)
+      return {
+        parse: () => Nul.parse(this),
+        emit(output, location) {
+          textEmit(location, Nul.emit(output), false)
         },
       }
     },

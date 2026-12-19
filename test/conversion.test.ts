@@ -5,11 +5,39 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fromMarkdown } from 'mdast-util-from-markdown'
-import { emitFilesystem, emitIR, emitMarkdown, parseFilesystem, parseIR, parseMarkdown } from '../src/index.js'
+import {
+  emitFilesystem,
+  emitIR,
+  emitMarkdown,
+  emitNul,
+  parseFilesystem,
+  parseIR,
+  parseMarkdown,
+  parseNul,
+} from '../src/index.js'
 import type { FSTree, IRNode } from '../src/index.js'
 import { assertEqualsIR } from './testing.js'
 
 describe('conversion API', () => {
+  it('uses nul as an empty source and a zero-byte destination', () => {
+    assert.deepEqual(parseNul().root, {})
+    assert.equal(emitNul(parseMarkdown('# Title')), '')
+
+    const read = spawnSync(process.execPath, ['--import', 'tsx', 'src/cli.ts', '-4', 'nul', '-2', 'ir'], {
+      input: 'ignored',
+      encoding: 'utf8',
+    })
+    assert.equal(read.status, 0, read.stderr)
+    assert.equal(read.stdout, '{}\n')
+
+    const write = spawnSync(process.execPath, ['--import', 'tsx', 'src/cli.ts', '-4', 'md', '-2', 'nul'], {
+      input: '# Title',
+      encoding: 'utf8',
+    })
+    assert.equal(write.status, 0, write.stderr)
+    assert.equal(write.stdout, '')
+  })
+
   it('splits and rebuilds the complete Markdown syntax tree through the CLI', () => {
     const source = 'Introduction.\n\n# Alpha\n\nFirst.\n\n### Detail\n\n- one\n- two\n\n# Beta\n\nSecond.'
     const dir = mkdtempSync(join(tmpdir(), 'majas-test-'))

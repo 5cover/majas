@@ -109,6 +109,7 @@ XML
 ## Notes
 
 - Currently implemented formats are IR JSON (`ir`), Markdown (`md`), and filesystem trees (`fs`). The JSON and XML examples above describe intended future formats; `ir` accepts the IR node JSON structure.
+- The `nul` adapter takes no options. `majas -4 nul -2 ir` produces an empty IR node (`{}`) without reading input. Use `-2 nul` to discard the converted document and write zero bytes, even without `-n`.
 - Markdown output rejects untitled non-root nodes and headings deeper than level six. Use `--out-html` to render deeper headings as accessible HTML; use `--in-html` to parse the exact generated HTML heading form back into the hierarchy. HTML heading parsing is disabled by default and is also disabled when `--in-depth` is less than six.
 - Markdown-to-filesystem conversion stores root content in `content.md`. A section with children has a directory; a leaf is a file. A section with no body can omit its `content.md` when its heading is recoverable from its directory name and nesting. Otherwise, section content includes its original heading. When rebuilding, a directory without a content file is treated as a section without a body; the input directory itself is not a heading.
 - By default filesystem output checks that ordered siblings already sort by Unicode code point. Use `--out-order nums` when splitting and `--in-order nums` when rebuilding to preserve other orders with numeric prefixes. `order ignore` does not preserve order. With `check` or `ignore`, numeric-looking names are not interpreted.
@@ -134,7 +135,7 @@ const fromFiles = parseFilesystem({ title: 'docs', children: files }, { order: '
 const markdown = emitMarkdown(fromFiles)
 ```
 
-`parseIR` and `emitIR` handle the JSON IR format. `emitMarkdown` accepts `html` and `title` options; `parseMarkdown` accepts `depth` and `html`. All functions operate on values, without reading or writing files.
+`parseIR` and `emitIR` handle the JSON IR format. `parseNul()` returns a document with an empty root, and `emitNul(document)` returns an empty string. `emitMarkdown` accepts `html` and `title` options; `parseMarkdown` accepts `depth` and `html`. All functions operate on values, without reading or writing files.
 
 ## Changelog
 

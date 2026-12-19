@@ -15,6 +15,7 @@ export interface Format {
   optionsSchema: OptionsSchema
   accepts: string
   emits: string
+  ignoresInput?: true
   serializeSection?: (node: IRNode, relativeHeadings: boolean) => string
   canOmitSectionContent?: (node: IRNode, depth: number) => boolean
   create(options: Readonly<Options>): Pipeline
