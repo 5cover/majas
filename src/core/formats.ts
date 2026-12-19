@@ -11,7 +11,6 @@ import { stdout } from 'process'
 import { createWriteStream } from 'fs'
 import squrlyFormat from 'squrly-format'
 import { map } from '../util/misc.js'
-import { EOL } from 'os'
 import { ensureTrailingNewline } from '../util/string.js'
 
 const ajv = new Ajv({
@@ -186,8 +185,8 @@ export default [
         relativeHeadings: o.relative,
         trailingNewline: o.newline,
         invalidFilenameCharReplacement: o.replace,
-        header: map(fmt => (title, index) => squrlyFormat(fmt, { title, index, n: EOL }), o.header),
-        filename: map(fmt => (title, index) => squrlyFormat(fmt, { title, index, n: EOL }), o.filename),
+        header: map(fmt => (title, index) => squrlyFormat(fmt, { title, index, n: '\n' }), o.header),
+        filename: map(fmt => (title, index) => squrlyFormat(fmt, { title, index, n: '\n' }), o.filename),
       })
       return {
         parse(input) {
