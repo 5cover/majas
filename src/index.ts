@@ -7,6 +7,12 @@ import type { Format, Options, OptionsSchema } from './core/Format.js'
 
 import formats from './core/formats.js'
 import { inventory, type InventoryOptions } from './discovery.js'
+import {
+  emitComposition as emitCompositionText,
+  loadComposition,
+  resolveComposition,
+  type CompositionSettings,
+} from './formats/Composition.js'
 import type { Corpus } from './corpus.js'
 import type { PublicationMetadata } from './publication.js'
 import Markdown from './formats/Markdown.js'
@@ -50,6 +56,25 @@ export function parseInventory(corpus: Corpus, options: InventoryOptions): Docum
   return { format: formats[2], root: inventory(corpus, options) }
 }
 
+/**
+ * Resolves a YAML composition. `corpus` opens the corpus for the composition's root and Git setting; the root is a
+ * relative path the caller interprets, for instance against a working directory.
+ */
+export function parseComposition(
+  text: string,
+  corpus: (settings: CompositionSettings) => Corpus,
+  name?: string
+): Document<PublicationMetadata> {
+  const loaded = loadComposition(text, name)
+  return { format: formats[4], root: resolveComposition(loaded, corpus(loaded.settings)) }
+}
+
+/** Describes a filesystem inventory, as produced by `parseInventory`, as an editable YAML composition. */
+export function emitComposition(document: Document<AnyMetadata>): string {
+  return emitCompositionText(document.root)
+}
+
+export type { CompositionSettings } from './formats/Composition.js'
 export { treeCorpus } from './corpus.js'
 export type { Corpus, CorpusEntry, EntryKind } from './corpus.js'
 export type { InventoryOptions } from './discovery.js'

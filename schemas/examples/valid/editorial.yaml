@@ -1,0 +1,11 @@
+style: { hierarchy: unrestricted, duplicates: false }
+contents:
+  Foundations:
+    '': { path: null }
+    Account:
+      '': { path: accounts/models.py, title: Account model }
+  Authentication:
+    '': { path: accounts }
+    permissions.py:
+    Test of access:
+      '': { path: ../tests/test_access.py }

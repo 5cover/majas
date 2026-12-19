@@ -1,0 +1,37 @@
+title: Guestbook
+authors: [Guestbook maintainers]
+style:
+  duplicates: false
+  exhaustive: true
+  hierarchy: strict
+include:
+  - '**/*.py'
+exclude:
+  - '**/migrations/**'
+presentation:
+  lineNumbers: true
+  highlighting: true
+navigation:
+  toc: true
+  tocDepth: 3
+contents:
+  README.md:
+  guestbook:
+    '': { title: Application }
+    accounts:
+      Identity:
+        '': { path: null }
+        models.py:
+        tests:
+          test_models.py:
+      Access:
+        '': { path: null }
+        permissions.py:
+        tests:
+          test_permissions.py:
+      views.py:
+    messages:
+      models.py:
+      views.py:
+    settings.py:
+  manage.py:

@@ -6,14 +6,16 @@ import type { Format, InputPipeline, Options, OptionsSchema } from './Format.js'
 import DiagnosticError from './DiagnosticError.js'
 import { inventory } from '../discovery.js'
 import { openDiskCorpus, portableRoot, type DiskCorpus } from '../diskCorpus.js'
-import { compileSelection } from '../glob.js'
+import { compileSelection, type Selection } from '../glob.js'
+import { decodeText } from '../corpus.js'
+import * as Composition from '../formats/Composition.js'
 import { isAbsolute, relative, resolve, sep } from 'path'
 import { Ajv, type Schema } from 'ajv'
 import { wrapValidatorAsTypeGuard } from 'json-schema-to-ts'
 import { decodeRawInput } from './Formatter.js'
 import * as fstree from '../fstree.js'
 import { stdout } from 'process'
-import { writeFile } from 'fs/promises'
+import { readFile, writeFile } from 'fs/promises'
 import squrlyFormat from 'squrly-format'
 import { map } from '../util/misc.js'
 import { ensureTrailingNewline } from '../util/string.js'
@@ -180,14 +182,7 @@ function inventoryPipeline(
         }),
       }
     },
-    async claims(path) {
-      if (!opened) return false
-      const rel = relative(opened.root, path)
-      if (rel === '' || rel === '..' || rel.startsWith('..' + sep) || isAbsolute(rel)) return false
-      const selected = compileSelection(options)
-      const posixPath = rel.split(sep).join('/')
-      return typeof selected === 'function' && selected(posixPath) && !(await opened.corpus.ignoresNew(posixPath))
-    },
+    claims: async path => (opened ? claimsNew(opened.root, opened.corpus, options, path) : false),
   }
 }
 
@@ -321,6 +316,44 @@ const formats = [
       },
     },
   },
+  {
+    displayName: 'Composition',
+    aliases: ['comp'],
+    fileExtensions: [],
+    input: {
+      accepts: 'a YAML composition resolved against the files below its root, relative to the working directory',
+      options: {},
+      create(options) {
+        parseOptions(options, {})
+        let claims: InputPipeline['claims']
+        return {
+          async parse(input) {
+            const name = typeof input === 'string' ? input : '<stdin>'
+            const text = decodeText(typeof input === 'string' ? await readFile(input) : input)
+            if (text === undefined) throw new DiagnosticError([`${name}: a composition must be valid UTF-8`])
+            const loaded = Composition.loadComposition(text, name)
+            const root = resolve(loaded.settings.root)
+            const corpus = await openDiskCorpus(root, loaded.settings.git)
+            const document = { format: compositionFormat(), root: Composition.resolveComposition(loaded, corpus) }
+            if (loaded.data.style?.exhaustive) claims = path => claimsNew(root, corpus, loaded.settings, path)
+            return document
+          },
+          claims: async path => (claims ? claims(path) : false),
+        }
+      },
+    },
+    output: {
+      emits: 'a YAML composition describing a filesystem inventory (from -4 fs --in-mode tree or literal)',
+      options: {},
+      create(options) {
+        parseOptions(options, {})
+        return {
+          emit: async (output, location, trailingNewline = true) =>
+            textEmit(location, Composition.emitComposition(output.root), trailingNewline),
+        }
+      },
+    },
+  },
 ] as const satisfies Format[]
 
 export default formats
@@ -336,6 +369,18 @@ function filesystemFormat(): Format {
 }
 function nulFormat(): Format {
   return formats[3]
+}
+function compositionFormat(): Format {
+  return formats[4]
+}
+
+/** Whether a new file at an absolute path would be eligible under a selection below a root. */
+async function claimsNew(root: string, corpus: DiskCorpus, selection: Selection, path: string) {
+  const rel = relative(root, path)
+  if (rel === '' || rel === '..' || rel.startsWith('..' + sep) || isAbsolute(rel)) return false
+  const selected = compileSelection(selection)
+  const posixPath = rel.split(sep).join('/')
+  return typeof selected === 'function' && selected(posixPath) && !(await corpus.ignoresNew(posixPath))
 }
 
 function filesystemOptions(options: Readonly<Options>) {

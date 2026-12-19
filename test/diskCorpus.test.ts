@@ -9,7 +9,7 @@ import { discover } from '../src/discovery.js'
 import { openDiskCorpus } from '../src/diskCorpus.js'
 
 // Git hooks export repository variables such as GIT_INDEX_FILE; the fixtures are separate repositories.
-for (const key of Object.keys(process.env)) if (key.startsWith('GIT_')) delete process.env[key]
+for (const key of Object.keys(process.env)) if (key.startsWith('GIT_')) Reflect.deleteProperty(process.env, key)
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd, encoding: 'utf8' })

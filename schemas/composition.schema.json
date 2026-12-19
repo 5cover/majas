@@ -1,0 +1,111 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/5cover/majas/blob/main/schemas/composition.schema.json",
+  "title": "majas composition",
+  "description": "An edition: ordered levels referencing files and directories below a root. Mapping order is significant; tools that sort mappings change the edition. Ordering, duplicate keys, path containment, filesystem kinds and coverage are checked by majas beyond this schema.",
+  "type": "object",
+  "required": ["contents"],
+  "additionalProperties": false,
+  "properties": {
+    "contents": {
+      "description": "Ordered levels of the publication. The synthetic root adds no chapter.",
+      "type": "object",
+      "propertyNames": { "minLength": 1 },
+      "additionalProperties": { "$ref": "#/definitions/level" }
+    },
+    "root": {
+      "description": "Directory of the corpus, relative to the working directory of the invocation. Default '.'.",
+      "type": "string",
+      "minLength": 1
+    },
+    "title": { "description": "Publication title.", "type": "string" },
+    "authors": { "description": "Ordered authors of the publication.", "type": "array", "items": { "type": "string" } },
+    "date": { "description": "Literal date supplied by the editor.", "type": "string" },
+    "description": { "type": "string" },
+    "language": { "description": "Natural-language tag of the publication.", "type": "string", "minLength": 1 },
+    "style": {
+      "description": "Validation policy of the composition.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "duplicates": {
+          "description": "Allow a file to be referenced more than once. Default false.",
+          "type": "boolean"
+        },
+        "exhaustive": {
+          "description": "Require every discovered eligible file to be referenced. Default false.",
+          "type": "boolean"
+        },
+        "hierarchy": {
+          "description": "Relationship required between a filesystem level and its nearest inherited directory: an immediate child (strict, default), any descendant, or any contained path (unrestricted).",
+          "enum": ["strict", "descendants", "unrestricted"]
+        }
+      }
+    },
+    "include": { "$ref": "#/definitions/patterns" },
+    "exclude": { "$ref": "#/definitions/patterns" },
+    "git": {
+      "description": "Filter discovery with Git ignore rules when a repository governs the root (auto, default) or not (off).",
+      "enum": ["auto", "off"]
+    },
+    "presentation": { "$ref": "#/definitions/presentation" },
+    "navigation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "toc": { "description": "Show a table of contents.", "type": "boolean" },
+        "tocDepth": {
+          "description": "Deepest level shown in the table of contents, the first level being 1.",
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    }
+  },
+  "definitions": {
+    "level": {
+      "description": "A leaf (null) or a mapping of child levels, with optional metadata under the empty key.",
+      "type": ["null", "object"],
+      "properties": { "": { "$ref": "#/definitions/levelMetadata" } },
+      "additionalProperties": { "$ref": "#/definitions/level" }
+    },
+    "levelMetadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "description": "Relative path used instead of the key, or null for an editorial level without a filesystem object.",
+          "type": ["string", "null"],
+          "minLength": 1
+        },
+        "title": { "description": "Display title; the key is displayed otherwise.", "type": "string" },
+        "presentation": { "$ref": "#/definitions/presentation" },
+        "content": {
+          "description": "Interpretation of a file's text.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "format": { "enum": ["source", "text"] },
+            "language": { "description": "Syntax-highlighting language.", "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    },
+    "presentation": {
+      "description": "Preferences inherited property by property by descendants, except pageBreakBefore, which is local.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "lineNumbers": { "type": "boolean" },
+        "highlighting": { "type": "boolean" },
+        "showPath": { "type": "boolean" },
+        "pageBreakBefore": { "type": "boolean" }
+      }
+    },
+    "patterns": {
+      "description": "Discovery patterns in picomatch syntax, matched case-sensitively against root-relative paths, dotfiles included. They select the files an exhaustive edition must reference.",
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  }
+}
