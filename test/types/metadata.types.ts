@@ -8,7 +8,7 @@ import type {
   PublicationMetadata,
   Recognized,
 } from '../../src/index.js'
-import { emitIR, emitMarkdown, parseIR } from '../../src/index.js'
+import { emitIR, emitMarkdown, emitTypst, parseIR } from '../../src/index.js'
 
 interface Review {
   review: { status: 'open' | 'closed'; tags?: readonly string[]; notes: { line: number; text: string | null }[] }
@@ -22,7 +22,11 @@ declare function understandsPublication<M extends JsonShape<M> & Recognized<M, P
   document: Document<M>
 ): void
 
-export function fixtures(publication: Document<PublicationMetadata>, extended: Document<PublicationMetadata & Review>) {
+export function fixtures(
+  publication: Document<PublicationMetadata>,
+  extended: Document<PublicationMetadata & Review>,
+  parseMarkdownLike: Document
+) {
   // Existing callers construct nodes without metadata.
   const plain: IRNode = { title: 'a', content: 'b', children: { ordered: true, items: [{ title: 'c' }] } }
   const json: IRNode<JsonObject> = { metadata: { anything: [1, 'two', { three: null }] } }
@@ -38,11 +42,16 @@ export function fixtures(publication: Document<PublicationMetadata>, extended: D
   understandsPublication(parseIR('{}'))
   emitMarkdown(extended)
   emitIR(extended)
+  emitTypst(extended)
+  emitTypst(parseIR('{}'))
+  emitTypst(parseMarkdownLike)
   const anyMetadata: Document<AnyMetadata> = extended
   void anyMetadata
 
   // @ts-expect-error a conflicting definition of a recognized field
   understandsPublication({} as Document<Conflicting>)
+  // @ts-expect-error a conflicting definition of a recognized field
+  emitTypst({} as Document<Conflicting>)
   // @ts-expect-error functions are not JSON
   const fn: IRNode<{ f: () => void }> = {}
   // @ts-expect-error class instances are not JSON

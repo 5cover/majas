@@ -9,6 +9,7 @@ import { openDiskCorpus, portableRoot, type DiskCorpus } from '../diskCorpus.js'
 import { compileSelection, type Selection } from '../glob.js'
 import { decodeText } from '../corpus.js'
 import * as Composition from '../formats/Composition.js'
+import * as Typst from '../formats/Typst.js'
 import { isAbsolute, relative, resolve, sep } from 'path'
 import { Ajv, type Schema } from 'ajv'
 import { wrapValidatorAsTypeGuard } from 'json-schema-to-ts'
@@ -133,6 +134,19 @@ const optionSchemas = {
 } as const satisfies Record<string, Schema>
 
 const patternList = (description: string) => ({ type: 'array', items: { type: 'string' }, description }) as const
+
+const typstOptions = {
+  preamble: {
+    enum: Typst.BuiltinPreambles,
+    description: `Built-in preamble: ${Typst.BuiltinPreambles.join(', ')}.`,
+    default: 'default',
+  },
+  'preamble-file': {
+    type: 'string',
+    description:
+      'Embed this complete Typst preamble instead of a built-in one. It must define every function of the preamble contract.',
+  },
+} as const satisfies OptionsSchema
 
 const fsDiscoveryOptions = {
   include: patternList(
@@ -350,6 +364,36 @@ const formats = [
         return {
           emit: async (output, location, trailingNewline = true) =>
             textEmit(location, Composition.emitComposition(output.root), trailingNewline),
+        }
+      },
+    },
+  },
+  {
+    displayName: 'Typst',
+    aliases: ['typ'],
+    fileExtensions: ['typ'],
+    output: {
+      emits: 'a standalone Typst program; majas never compiles it',
+      options: typstOptions,
+      create(options) {
+        if (options.preamble !== undefined && options['preamble-file'] !== undefined)
+          throw new DiagnosticError(['--out-preamble and --out-preamble-file are mutually exclusive'])
+        const o = parseOptions(options, typstOptions)
+        return {
+          async emit(output, location, trailingNewline = true) {
+            let preamble: string
+            if (o['preamble-file'] === undefined) preamble = Typst.builtinPreamble(o.preamble)
+            else {
+              const text = await readFile(o['preamble-file']).then(decodeText, (error: unknown) => {
+                throw new DiagnosticError([
+                  `cannot read preamble '${o['preamble-file']}': ${error instanceof Error ? error.message : String(error)}`,
+                ])
+              })
+              if (text === undefined) throw new DiagnosticError([`preamble '${o['preamble-file']}' is not valid UTF-8`])
+              preamble = text
+            }
+            await textEmit(location, Typst.emitTypst(output.root, preamble), trailingNewline)
+          },
         }
       },
     },

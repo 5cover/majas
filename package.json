@@ -48,8 +48,9 @@
     "prepare": "husky",
     "test": "tsx --test --experimental-test-module-mocks",
     "lint": "eslint",
-    "build": "tsc -p tsconfig.build.json --incremental",
-    "prepublishOnly": "pnpm run build"
+    "build": "pnpm run templates && tsc -p tsconfig.build.json --incremental",
+    "prepublishOnly": "pnpm run build",
+    "templates": "tsx scripts/embed-templates.ts"
   },
   "devDependencies": {
     "@eslint/compat": "^2.1.1",

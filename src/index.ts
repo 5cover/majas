@@ -6,6 +6,8 @@ import type Document from './core/Document.js'
 import type { Format, Options, OptionsSchema } from './core/Format.js'
 
 import formats from './core/formats.js'
+import type { JsonShape, Recognized } from './core/Json.js'
+import { builtinPreamble, emitTypst as emitTypstProgram } from './formats/Typst.js'
 import { inventory, type InventoryOptions } from './discovery.js'
 import {
   emitComposition as emitCompositionText,
@@ -74,6 +76,18 @@ export function emitComposition(document: Document<AnyMetadata>): string {
   return emitCompositionText(document.root)
 }
 
+/**
+ * Emits a standalone Typst program for a document. `preamble` is the complete preamble source; it defaults to the
+ * built-in `default` preamble. No file is read and Typst is not invoked.
+ */
+export function emitTypst<M extends JsonShape<M> & Recognized<M, PublicationMetadata>>(
+  document: Document<M>,
+  options?: { preamble?: string }
+): string {
+  return emitTypstProgram(document.root, options?.preamble ?? builtinPreamble('default'))
+}
+
+export { builtinPreamble, BuiltinPreambles } from './formats/Typst.js'
 export type { CompositionSettings } from './formats/Composition.js'
 export { treeCorpus } from './corpus.js'
 export type { Corpus, CorpusEntry, EntryKind } from './corpus.js'
