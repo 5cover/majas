@@ -1,7 +1,8 @@
+import type { AnyMetadata } from '../core/Json.js'
 import type Document from '../core/Document.js'
 import { type Format } from '../core/Format.js'
 import { Ajv } from 'ajv'
-import { IRNodeSchema, normalize } from '../core/IRNode.js'
+import { findMetadataError, IRNodeSchema, normalize } from '../core/IRNode.js'
 import type IRNode from '../core/IRNode.js'
 import { FormatterBase } from '../core/Formatter.js'
 
@@ -15,12 +16,15 @@ export default class IR extends FormatterBase<string> {
     super(format)
   }
   override parseImpl(input: string) {
-    const root = JSON.parse(input)
+    const root: unknown = JSON.parse(input)
     if (!validateIRNode(root)) throw this.error(input, 'invalid IRNode structure', validateIRNode.errors)
-    // ignoring the InpuDocu title
+    const metadataError = findMetadataError(root as IRNode)
+    if (metadataError) throw this.error(input, metadataError)
     return root as IRNode
   }
-  override emit(output: Document): string {
+  override emit(output: Document<AnyMetadata>): string {
+    const metadataError = findMetadataError(output.root)
+    if (metadataError) throw new Error(`Cannot serialize IR: ${metadataError}`)
     return JSON.stringify(normalize(output.root), null, this.space)
   }
 }

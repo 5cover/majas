@@ -1,3 +1,4 @@
+import type { AnyMetadata } from './Json.js'
 import { readFileSync } from 'fs'
 import type Document from './Document.js'
 import type { Format } from './Format.js'
@@ -11,7 +12,7 @@ export interface Formatter<Input, Output = Input> {
   // Writing the method as a function type ensures contravariant behavior when `strictFunctionTypes` is enabled,
   // preventing accidental misuse like passing incompatible types to a generic consumer.
   parse: (input: Input) => Document
-  emit: (output: Document) => Output
+  emit: (output: Document<AnyMetadata>) => Output
 }
 
 export type Raw = Uint8Array | string
@@ -55,7 +56,7 @@ export abstract class FormatterBase<Input, Output = Input> implements Formatter<
    * The precise output format may change depending on configuration and the format of @p input
    * @param input The document to write.
    */
-  abstract emit(input: Document): Output
+  abstract emit(input: Document<AnyMetadata>): Output
 
   /**
    * The core parsing logic for this format. Returns the root node.

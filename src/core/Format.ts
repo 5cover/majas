@@ -1,3 +1,4 @@
+import type { AnyMetadata } from './Json.js'
 import type { JSONSchema } from 'json-schema-to-ts'
 import type { Raw } from './Formatter.js'
 import type Document from './Document.js'
@@ -10,13 +11,13 @@ export type Options = Partial<Record<string, OptionValue>>
 export type OptionsSchema = Record<string, JSONSchema>
 
 export interface InputPipeline {
-  parse(input: Raw): Promise<Document>
+  parse(input: Raw): Promise<Document<AnyMetadata>>
   /** Whether a file created at this absolute path would become part of the input this pipeline just read. */
   claims?(path: string): Promise<boolean>
 }
 
 export interface OutputPipeline {
-  emit(output: Document, location: string | undefined, trailingNewline?: boolean): Promise<void>
+  emit(output: Document<AnyMetadata>, location: string | undefined, trailingNewline?: boolean): Promise<void>
 }
 
 export interface InputCapability {
@@ -40,6 +41,6 @@ export interface Format {
   input?: InputCapability
   /** Present when the format can be written. */
   output?: OutputCapability
-  serializeSection?: (node: IRNode, relativeHeadings: boolean) => string
-  canOmitSectionContent?: (node: IRNode, depth: number) => boolean
+  serializeSection?: (node: IRNode<AnyMetadata>, relativeHeadings: boolean) => string
+  canOmitSectionContent?: (node: IRNode<AnyMetadata>, depth: number) => boolean
 }

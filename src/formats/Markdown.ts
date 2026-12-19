@@ -1,3 +1,4 @@
+import type { AnyMetadata } from '../core/Json.js'
 import type * as md from 'mdast'
 import type IRNode from '../core/IRNode.js'
 import type Document from '../core/Document.js'
@@ -34,10 +35,10 @@ export default class Markdown extends FormatterBase<string> {
     const root = fromMarkdown(input)
     return this.md2ir(root)
   }
-  override emit(output: Document): string {
+  override emit(output: Document<AnyMetadata>): string {
     const sections: string[] = []
     const filesystem = output.format.displayName === 'Filesystem'
-    const walk = (node: IRNode, depth: number, root: boolean) => {
+    const walk = (node: IRNode<AnyMetadata>, depth: number, root: boolean) => {
       let title = node.title
       let content = node.content
       if (filesystem && title !== undefined) title = title.replace(/^.*[\\/]/, '')
@@ -139,7 +140,7 @@ export default class Markdown extends FormatterBase<string> {
   }
 }
 
-export function serializeSection(node: IRNode, relativeHeadings: boolean): string {
+export function serializeSection(node: IRNode<AnyMetadata>, relativeHeadings: boolean): string {
   const heading =
     relativeHeadings && node.title !== undefined ? renderHeading(node.title, 1, false) : node.headingSource
   const content =
@@ -149,7 +150,7 @@ export function serializeSection(node: IRNode, relativeHeadings: boolean): strin
   return [heading, content].filter((part): part is string => part !== undefined).join('\n\n')
 }
 
-export function canOmitSectionContent(node: IRNode, depth: number): boolean {
+export function canOmitSectionContent(node: IRNode<AnyMetadata>, depth: number): boolean {
   return depth <= 6 && node.title !== undefined && node.headingSource === renderHeading(node.title, depth, false)
 }
 

@@ -1,3 +1,4 @@
+import type { AnyMetadata } from '../core/Json.js'
 import sanitize from 'sanitize-filename'
 import path from 'path'
 import type Document from '../core/Document.js'
@@ -116,16 +117,22 @@ export default class Filesystem extends FormatterBase<FSTreeNode, FSTree> {
     return walk(input.children)
   }
 
-  override emit(output: Document, trailingNewline = this.options.trailingNewline): FSTree {
+  override emit(output: Document<AnyMetadata>, trailingNewline = this.options.trailingNewline): FSTree {
     const extension = output.format.fileExtensions[0] ?? 'txt'
     const contentName = this.options.contentFilename ?? `${this.options.baseFilename}.${extension}`
-    const formatContent = (node: IRNode, index?: number): string => {
+    const formatContent = (node: IRNode<AnyMetadata>, index?: number): string => {
       const content = output.format.serializeSection?.(node, this.options.relativeHeadings) ?? node.content ?? ''
       let result = (this.options.header?.(node.title, index) ?? '') + content
       if (trailingNewline && !result.endsWith('\n')) result += '\n'
       return result
     }
-    const entries = (node: IRNode, index?: number, root = false, location = '.', depth = 0): Map<string, FSTree> => {
+    const entries = (
+      node: IRNode<AnyMetadata>,
+      index?: number,
+      root = false,
+      location = '.',
+      depth = 0
+    ): Map<string, FSTree> => {
       const result = new Map<string, FSTree>()
       const omitHeading =
         !root &&

@@ -1,3 +1,4 @@
+import type { AnyMetadata } from './core/Json.js'
 // majas API: type-aware, format-agnostic conversion
 
 import type IRNode from './core/IRNode.js'
@@ -21,7 +22,7 @@ export function parseMarkdown(input: string, options?: Partial<MarkdownOptions>)
   return new Markdown(formats[1], options).parse(input)
 }
 
-export function emitMarkdown(document: Document, options?: Partial<MarkdownOptions>): string {
+export function emitMarkdown(document: Document<AnyMetadata>, options?: Partial<MarkdownOptions>): string {
   return new Markdown(formats[1], options).emit(document)
 }
 
@@ -29,7 +30,7 @@ export function parseIR(input: string): Document {
   return new IR(formats[0]).parse(input)
 }
 
-export function emitIR(document: Document, space?: string | number): string {
+export function emitIR(document: Document<AnyMetadata>, space?: string | number): string {
   return new IR(formats[0], space).emit(document)
 }
 
@@ -37,7 +38,7 @@ export function parseFilesystem(input: FSTreeNode, options?: Partial<FilesystemO
   return new Filesystem(formats[2], options).parse(input)
 }
 
-export function emitFilesystem(document: Document, options?: Partial<FilesystemOptions>): FSTree {
+export function emitFilesystem(document: Document<AnyMetadata>, options?: Partial<FilesystemOptions>): FSTree {
   return new Filesystem(formats[2], options).emit(document)
 }
 
@@ -46,5 +47,17 @@ export function parseNul(): Document {
 }
 
 export { emit as emitNul } from './formats/Nul.js'
+
+export type { AnyMetadata, JsonObject, JsonPrimitive, JsonShape, JsonValue, Recognized } from './core/Json.js'
+export type {
+  ContentHints,
+  DocumentFacts,
+  InventoryRecord,
+  Navigation,
+  Presentation,
+  PublicationMetadata,
+  SourceRecord,
+} from './publication.js'
+export { findPublicationError, validatePublication } from './publication.js'
 
 export type { IRNode, Document, Format, Options, OptionsSchema, MarkdownOptions, FilesystemOptions, FSTreeNode, FSTree }
