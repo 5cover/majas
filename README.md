@@ -49,8 +49,13 @@ Output is always written to **stdout** unless `--out` is specified.
 | `--no-newline`    | `-n`  | Do not add a trailing newline to output; existing newlines are preserved.                                               |
 | `--help [FORMAT]` | `-h`  | Print usage help (including list of supported formats). If format is specified: explain format, print available options |
 | `--infer`         | `-i`  | Infer input format from file extension; treat `--from` as a fallback on ambiguous input                                 |
+| `--check`         |       | Validate the input without converting it. Cannot be combined with `--to` or `--out`; prints nothing on success.         |
 | `--version`       | `-V`  | Show program version.                                                                                                   |
 | `--help`          |       | Show help.                                                                                                              |
+
+Format options are read according to their type: boolean options are flags that take no value, list options such as `--in-include` can be repeated, and text options keep their value as written, even when it looks like a number.
+
+Failures are reported on stderr with a nonzero exit status, and never produce a partial successful output.
 
 ## Examples
 
@@ -97,6 +102,127 @@ $ majas --infer input.xml
 XML
 ```
 
+## Publishing source code as a book
+
+majas can turn a working tree into a book you can read away from the editor, in an order you choose, without moving or renaming any file. An edition is a small YAML _composition_ committed beside the project; publishing reads the actual text from the working tree and emits a standalone [Typst](https://typst.app) program that you compile separately.
+
+The repository's own [`majas.book.yaml`](majas.book.yaml) is a complete example: `pnpm run book` publishes this codebase.
+
+### 1. Bootstrap a skeleton
+
+```sh
+majas . -4 fs --in-mode tree --in-include '**/*.py' --in-exclude '**/migrations/**' -2 comp -o book.yaml
+```
+
+Tree mode lists paths without opening any file. Inside a Git working tree, ignored untracked files are omitted. The skeleton records the root, the patterns and every selected file in sorted order:
+
+```yaml
+include:
+  - '**/*.py'
+exclude:
+  - '**/migrations/**'
+contents:
+  guestbook:
+    accounts:
+      models.py:
+      permissions.py:
+      tests:
+        test_models.py:
+        test_permissions.py:
+      views.py:
+  manage.py:
+```
+
+majas refuses to write the skeleton where the same discovery would select it.
+
+### 2. Edit the edition
+
+Reorder siblings, give a level a display title, insert editorial groupings with `path: null`, place tests beside the behavior they check, and turn on validation policies:
+
+```yaml
+title: Guestbook
+authors: [Guestbook maintainers]
+style:
+  exhaustive: true
+include:
+  - '**/*.py'
+exclude:
+  - '**/migrations/**'
+presentation:
+  lineNumbers: true
+navigation:
+  toc: true
+  tocDepth: 3
+contents:
+  README.md:
+  guestbook:
+    '': { title: Application }
+    accounts:
+      Identity:
+        '': { path: null }
+        models.py:
+        tests:
+          test_models.py:
+      Access:
+        '': { path: null }
+        permissions.py:
+        tests:
+          test_permissions.py:
+      views.py:
+  manage.py:
+```
+
+`README.md` is an explicit extra: it is outside the coverage patterns but may still be selected. See the [composition reference](doc/composition.md) for every field.
+
+### 3. Check, publish and compile
+
+```sh
+majas book.yaml -4 comp --check
+majas book.yaml -4 comp -2 typ --out-preamble book -o book.typ
+typst compile book.typ
+```
+
+With `exhaustive: true`, adding `guestbook/accounts/recovery.py` makes the next check fail and name it; majas never places it for you:
+
+```text
+book.yaml: incomplete composition
+  Missing eligible path 'guestbook/accounts/recovery.py'
+  Add an occurrence or change the coverage filters.
+```
+
+The `.typ` file contains the document and every definition it needs. Copy it anywhere and compile it with Typst 0.15, even after the checkout is gone. majas never runs Typst. See [Typst publishing](doc/typst.md) for preambles and their contract.
+
+A resolved edition can also be saved as IR and published later, without the composition or the checkout:
+
+```sh
+majas book.yaml -4 comp -2 ir -o book.ir.json
+majas book.ir.json -4 ir -2 typ --out-preamble book -o book.typ
+```
+
+Without a composition, literal mode publishes files in path order:
+
+```sh
+majas . -4 fs --in-mode literal --in-include '**/*.py' -2 typ -o sources.typ
+```
+
+### Filesystem input modes
+
+| `--in-mode`          | Meaning                                                                               |
+| -------------------- | ------------------------------------------------------------------------------------- |
+| `document` (default) | The existing document layout: content files, heading checks and ordering conventions. |
+| `literal`            | Each directory is a level and each regular file a leaf with its exact text.           |
+| `tree`               | Like `literal`, with paths and kinds only. No file is opened.                         |
+
+Literal and tree input share one discovery definition, also used by exhaustive compositions:
+
+- `--in-include` and `--in-exclude` are repeatable [picomatch](https://github.com/micromatch/picomatch) patterns, matched case-sensitively against `/`-separated paths relative to the input directory. Names beginning with a dot match like any other name, `**/*.py` also matches `manage.py`, includes form a union, and excludes win. Without includes, every file is selected.
+- Inside a Git working tree, including a directory below the repository root or a linked working tree, ignored untracked files are omitted, using Git itself. Tracked files stay eligible. `.git` entries are never candidates. If a detected repository cannot be evaluated, the command fails; `--in-no-git` turns Git filtering off.
+- Directory symbolic links are not followed. Links to files inside the root are allowed; dangling links and links leading outside the root are errors when they would be selected.
+- Siblings are sorted by Unicode code point, files and directories together. Directories without selected files are omitted. Names such as `content.md` or `10 intro` are ordinary.
+- Literal mode requires valid UTF-8 and keeps text exactly, including a byte order mark, line endings and the final newline. Narrow the selection to exclude other files.
+
+Document reconstruction options are rejected in literal and tree modes, and discovery options in document mode.
+
 ## How it works
 
 - `-4` means you're using majas "**for**" a format.
@@ -108,7 +234,8 @@ XML
 
 ## Notes
 
-- Currently implemented formats are IR JSON (`ir`), Markdown (`md`), and filesystem trees (`fs`). The JSON and XML examples above describe intended future formats; `ir` accepts the IR node JSON structure.
+- Currently implemented formats are IR JSON (`ir`), Markdown (`md`), filesystem trees (`fs`), compositions (`comp`), `nul`, and Typst output (`typ`). The JSON and XML examples above describe intended future formats; `ir` accepts the IR node JSON structure. `majas --help` marks output-only formats, and `majas --help FORMAT` lists the options of each direction. Reading `typ` fails as an unsupported direction; `.typ` files are still recognized by inference. Compositions are never inferred from a `.yaml` extension; use `-4 comp`.
+- IR nodes can carry JSON metadata; see the [metadata contract](doc/metadata.md). IR JSON written by earlier versions remains valid input.
 - The `nul` adapter takes no options. `majas -4 nul -2 ir` produces an empty IR node (`{}`) without reading input. Use `-2 nul` to discard the converted document and write zero bytes, even without `-n`.
 - Markdown output rejects untitled non-root nodes and headings deeper than level six. Use `--out-html` to render deeper headings as accessible HTML; use `--in-html` to parse the exact generated HTML heading form back into the hierarchy. HTML heading parsing is disabled by default and is also disabled when `--in-depth` is less than six.
 - Markdown-to-filesystem conversion stores root content in `content.md`. A section with children has a directory; a leaf is a file. A section with no body can omit its `content.md` when its heading is recoverable from its directory name and nesting. Otherwise, section content includes its original heading. When rebuilding, a directory without a content file is treated as a section without a body; the input directory itself is not a heading.
@@ -137,7 +264,30 @@ const markdown = emitMarkdown(fromFiles)
 
 `parseIR` and `emitIR` handle the JSON IR format. `parseNul()` returns a document with an empty root, and `emitNul(document)` returns an empty string. `emitMarkdown` accepts `html` and `title` options; `parseMarkdown` accepts `depth` and `html`. All functions operate on values, without reading or writing files.
 
+Publishing works on values too. A `Corpus` gives read access to the files below a root; `treeCorpus` builds one from an in-memory `FSTree`, and any object implementing `list`, `read` and optionally `ignored` can stand for another source.
+
+```ts
+import { builtinPreamble, emitComposition, emitTypst, parseComposition, parseInventory, treeCorpus } from 'majas'
+
+const files = new Map([['src', new Map([['main.py', 'print("hi")\n']])]])
+const skeleton = emitComposition(parseInventory(treeCorpus(files), { mode: 'tree', root: '.', git: 'off' }))
+const book = parseComposition('title: Demo\ncontents:\n  src:\n    main.py:\n', () => treeCorpus(files))
+const program = emitTypst(book, { preamble: builtinPreamble('book') })
+```
+
+`parseComposition` calls its corpus opener with the composition's root and Git setting, so the caller decides what the root refers to. Failures throw a `DiagnosticError` whose `diagnostics` hold the messages the CLI prints. `findPublicationError` and `validatePublication` check publication metadata from external sources.
+
 ## Changelog
+
+### Unreleased
+
+- Added publishing of a working tree as a book: YAML compositions (`comp`) as input and output, literal and tree filesystem input modes with Git-aware discovery, and standalone Typst output (`typ`) with `default` and `book` preambles. See [Publishing source code as a book](#publishing-source-code-as-a-book).
+- Added optional JSON metadata to IR nodes, typed by a generic parameter and preserved by the IR JSON codec. Metadata that would not serialize faithfully is rejected with its location.
+- Added `--check` to validate an input without converting it.
+- Formats now declare which directions they support, and help lists the options of each direction.
+- Fixed format option parsing: boolean options no longer consume the next argument (`--out-html -2 md` works), and text options keep numeric-looking values as text (`--out-replace 0` works). Only invocations that previously failed change meaning.
+- Fixed the `{n}` placeholder of filesystem headers and file names, which produced CRLF on Windows; it is now a line feed on every platform.
+- Breaking: the exported `Format` type replaces `optionsSchema`, `accepts`, `emits`, `ignoresInput` and `create` with optional `input` and `output` capabilities, whose pipelines are asynchronous.
 
 ### 2.0.0
 
