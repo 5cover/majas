@@ -277,7 +277,8 @@ async function textEmit(location: string | undefined, output: string, trailingNe
     f.once('error', reject)
     f.write(trailingNewline ? ensureTrailingNewline(output) : output, error => (error ? reject(error) : resolve()))
   })
-  if (f !== stdout) await new Promise<void>((resolve, reject) => f.end((error?: Error | null) => (error ? reject(error) : resolve())))
+  if (f !== stdout)
+    await new Promise<void>((resolve, reject) => f.end((error?: Error | null) => (error ? reject(error) : resolve())))
 }
 
 function parseOptions<Schema extends OptionsSchema>(options: unknown, schema: Schema) {

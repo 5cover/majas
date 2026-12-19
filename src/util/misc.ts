@@ -37,7 +37,8 @@ export function optionKinds(formats: readonly Format[]): OptionKinds {
       declared.every(
         s =>
           typeof s === 'object' &&
-          (s.type === 'string' || (Array.isArray(s.enum) && (s.enum as unknown[]).every(value => typeof value === 'string')))
+          (s.type === 'string' ||
+            (Array.isArray(s.enum) && (s.enum as unknown[]).every(value => typeof value === 'string')))
       )
     )
       return 'text'

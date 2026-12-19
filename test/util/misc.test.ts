@@ -113,7 +113,21 @@ describe('preprocessOptionsArgs', () => {
       output: key => (key === 'flag' ? 'flag' : 'any'),
     }
     const result = preprocessOptionsArgs(
-      ['--in-flag', '-2', 'md', '--in-list', '10', '--in-list', 'b', '--in-text', '0', '--out-flag', 'file', '-i5', '3'],
+      [
+        '--in-flag',
+        '-2',
+        'md',
+        '--in-list',
+        '10',
+        '--in-list',
+        'b',
+        '--in-text',
+        '0',
+        '--out-flag',
+        'file',
+        '-i5',
+        '3',
+      ],
       kinds
     )
     assert.deepEqual(result.input, { flag: true, list: ['10', 'b'], text: '0', '5': 3 })

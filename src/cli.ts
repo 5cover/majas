@@ -124,13 +124,15 @@ function optionsHelp(schema: OptionsSchema) {
 }
 
 function formatHelp(format: Format) {
-  return `\nHelp for format ${o.help}:
+  return (
+    `\nHelp for format ${o.help}:
   ${[format.displayName, ...format.aliases].join(', ')}
   Accepts: ${format.input?.accepts ?? 'nothing (input is not supported)'}
   Emits: ${format.output?.emits ?? 'nothing (output is not supported)'}
 ` +
     (format.input ? `\n${o.help} input options (--in-<option>):\n  ${optionsHelp(format.input.options)}\n` : '') +
     (format.output ? `\n${o.help} output options (--out-<option>):\n  ${optionsHelp(format.output.options)}\n` : '')
+  )
 }
 
 function invalidFormatMsg(format: string) {
