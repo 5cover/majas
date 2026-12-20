@@ -66,7 +66,7 @@
 #let majas-navigation(node) = majas-metadata(node, "navigation")
 
 // A block listing with logical line numbers. Wrapped continuations stay beside their source line, indented.
-#let majas-numbered(listing, hanging: 1em) = {
+#let majas-numbered(listing, number-style: it => it, hanging: 1em) = {
   show raw.where(block: true): it => grid(
     columns: (auto, 1fr),
     column-gutter: 0.5em,
@@ -74,7 +74,7 @@
     ..it
       .lines
       .map(line => (
-        align(right, str(line.number)),
+        align(right, number-style(str(line.number))),
         par(hanging-indent: hanging, line),
       ))
       .flatten(),

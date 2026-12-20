@@ -12,6 +12,7 @@ include:
   - 'schemas/*.json'
 presentation:
   lineNumbers: true
+  highlighting: true
 navigation:
   toc: true
   tocDepth: 2

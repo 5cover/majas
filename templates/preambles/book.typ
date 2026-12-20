@@ -4,8 +4,7 @@
 // line numbers, syntax highlighting for known languages and wrapping of long source lines. Explicit preferences in
 // the document override these defaults. See the default preamble for the function contract.
 
-#let _book-listing-fill = luma(247)
-#let _book-rule = luma(200)
+#let _book-secondary = luma(140)
 
 #let render-document(node, body) = {
   let facts = majas-document(node)
@@ -34,9 +33,18 @@
   if "title" in node {
     align(center + horizon, {
       text(size: 22pt, weight: "bold", node.title)
-      if "authors" in facts and facts.authors.len() > 0 { v(1em); text(size: 11pt, facts.authors.join(", ")) }
-      if "date" in facts { v(0.5em); text(size: 10pt, facts.date) }
-      if "description" in facts { v(1.5em); block(width: 80%, text(size: 10pt, facts.description)) }
+      if "authors" in facts and facts.authors.len() > 0 {
+        v(1em)
+        text(size: 11pt, facts.authors.join(", "))
+      }
+      if "date" in facts {
+        v(0.5em)
+        text(size: 10pt, facts.date)
+      }
+      if "description" in facts {
+        v(1.5em)
+        block(width: 80%, text(size: 10pt, facts.description))
+      }
     })
     pagebreak(weak: true)
   }
@@ -63,8 +71,8 @@
 
 #let _book-path(node) = {
   let source = majas-source(node)
-  if majas-preference(node, "showPath", true) and source != none {
-    block(below: 0.4em, text(size: 7.5pt, fill: luma(100), raw(source.path)))
+  if source.path != none and source.path != majas-title(node) and majas-preference(node, "showPath", true) {
+    block(below: 0.4em, text(size: 7.5pt, fill: _book-secondary, raw(source.path)))
   }
 }
 
@@ -74,11 +82,12 @@
   let listing = raw(majas-listing-text(node), block: true, lang: language)
   block(
     width: 100%,
-    fill: _book-listing-fill,
-    stroke: (left: 1.5pt + _book-rule),
-    inset: (x: 0.6em, y: 0.5em),
     breakable: true,
-    if majas-preference(node, "lineNumbers", true) { majas-numbered(listing) } else { listing },
+    if majas-preference(node, "lineNumbers", true) {
+      majas-numbered(listing, number-style: it => text(fill: _book-secondary, it))
+    } else {
+      listing
+    },
   )
 }
 
