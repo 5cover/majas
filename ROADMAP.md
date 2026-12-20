@@ -25,6 +25,7 @@ The ambition to publish the entire Linux kernel as a single manuscript provides 
 - Metadata-aware Markdown output. Extend the existing Markdown adapter to interpret content metadata and generate appropriately fenced and language-annotated code blocks, while preserving its current behavior in the absence of metadata. This should enable the generation of a complete `linux.md` without a compilation step. Heading reconciliation and the relation to the existing `content.md` convention.
 - Streaming serialization. Allow output adapters to emit content incrementally, overcoming runtime limits on individual string sizes and avoiding unnecessary memory consumption. Retain the in-memory IR and the separation between conversion and I/O.
 - Performance characterization. Use progressively larger subsets of the kernel to investigate the scaling behavior of majas and external rendering engines. Measure source volume, file count, memory consumption and processing costs independently. Optimize where the measurements justify additional complexity.
+- Multiple volumes. Very large corpora may exceed the practical limits for storing and reading a single-file manuscript: permit decomposition in several modules at the root level in the declared composition.
 
 The Linux kernel is a motivating use case and a scalability benchmark. Any resulting architectural improvements should remain general-purpose and preserve the simplicity, determinism and content fidelity of majas.
 
