@@ -6,11 +6,8 @@ style:
 include:
   - 'src/**/*.ts'
   - 'test/**/*.ts'
-  - 'scripts/**'
   - 'templates/**'
   - 'schemas/*.json'
-exclude:
-  - src/templates.generated.ts
 presentation:
   lineNumbers: true
   highlighting: true
@@ -74,10 +71,10 @@ contents:
   Typst publication:
     '': { path: null }
     src/formats/Typst.ts:
+    src/templates.ts:
     templates/prelude.typ:
     templates/traversal.typ:
     templates/preambles/default.typ:
     templates/preambles/book.typ:
-    scripts/embed-templates.ts:
     test/formats/Typst.test.ts:
     test/typst.compile.test.ts:

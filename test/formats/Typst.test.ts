@@ -8,8 +8,6 @@ import type IRNode from '../../src/core/IRNode.js'
 import { treeCorpus } from '../../src/corpus.js'
 import { builtinPreamble, emitTypst } from '../../src/formats/Typst.js'
 import { emitIR, parseComposition, parseIR, parseMarkdown } from '../../src/index.js'
-import templates from '../../src/templates.generated.js'
-import { readTemplates } from '../../scripts/embed-templates.js'
 
 /** Extracts the embedded document data from a generated program. */
 export function embedded(program: string): unknown {
@@ -135,10 +133,6 @@ describe('Typst output', () => {
       /node \/: metadata\.navigation\.tocDepth must be >= 1/
     )
     assert.throws(() => emitTypst({ content: 'lone \ud800' }, ''), DiagnosticError)
-  })
-
-  it('embeds up-to-date template sources', () => {
-    assert.deepEqual(templates, readTemplates())
   })
 })
 
