@@ -71,7 +71,7 @@
 
 #let _book-path(node) = {
   let source = majas-source(node)
-  if source.path != none and source.path != majas-title(node) and majas-preference(node, "showPath", true) {
+  if source != none and source.path != none and source.path != majas-title(node) and majas-preference(node, "showPath", true) {
     block(below: 0.4em, text(size: 7.5pt, fill: _book-secondary, raw(source.path)))
   }
 }

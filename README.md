@@ -279,6 +279,13 @@ const program = emitTypst(book, { preamble: builtinPreamble('book') })
 
 ## Changelog
 
+### 3.1.0
+
+- Added opt-in chapter statistics and a file index to Typst output
+- Fixed redundant data being embedded in the generated Typst
+- Added MessageFormat localization in composition settings for non-English generation
+- Leanified bok style
+
 ### 3.0.0
 
 - Added publishing of a working tree as a book: YAML compositions (`comp`) as input and output, literal and tree filesystem input modes with Git-aware discovery, and standalone Typst output (`typ`) with `default` and `book` preambles. See [Publishing source code as a book](#publishing-source-code-as-a-book).
