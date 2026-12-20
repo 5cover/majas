@@ -28,7 +28,7 @@ The machine-readable schema is [`schemas/composition.schema.json`](../schemas/co
 | `include`, `exclude` | Discovery patterns. They define the files an exhaustive edition must reference.                                                                                                          |
 | `git`                | `auto` (default) filters discovery with Git ignore rules when a repository governs the root; `off` does not.                                                                             |
 | `presentation`       | Preferences inherited by every level.                                                                                                                                                    |
-| `navigation`         | `toc` (boolean) and `tocDepth` (positive integer, the first level being 1).                                                                                                              |
+| `navigation`         | `toc` (boolean), `tocDepth` (positive integer, the first level being 1) and `fileIndex` (boolean, default false).                                                                        |
 
 ## Levels
 
@@ -80,7 +80,7 @@ With `exhaustive: true`, majas discovers eligible files exactly like `-4 fs --in
 
 ## Resolution
 
-Each level becomes one node of an ordered tree, in reading order. Files carry their exact UTF-8 text and `source` metadata with their normalized path; directories carry `source` metadata too; editorial levels carry neither. Presentation preferences (`lineNumbers`, `highlighting`, `showPath`) inherit property by property, the nearest explicit value winning, and are written on each occurrence; unspecified preferences stay absent. `pageBreakBefore` applies to its own level only. Document facts and navigation settings are written on the root. See the [metadata contract](metadata.md).
+Each level becomes one node of an ordered tree, in reading order. Files carry their exact UTF-8 text and `source` metadata with their normalized path; directories carry `source` metadata too; editorial levels carry neither. Presentation preferences (`lineNumbers`, `highlighting`, `showPath`, `statistics`) inherit property by property, the nearest explicit value winning, and are written on each occurrence; unspecified preferences stay absent. `pageBreakBefore` applies to its own level only. Document facts and navigation settings are written on the root. See the [metadata contract](metadata.md).
 
 ## Diagnostics
 

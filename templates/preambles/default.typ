@@ -29,11 +29,18 @@
   let navigation = majas-navigation(node)
   if navigation.at("toc", default: false) { outline(depth: navigation.at("tocDepth", default: none)) }
   body
+  let files = majas-file-index(node)
+  if files != none {
+    heading(numbering: none)[File index]
+    files
+  }
 }
 
 #let render-section(node, depth, body) = {
   if majas-preference(node, "pageBreakBefore", false) { pagebreak(weak: true) }
   heading(level: depth, majas-title(node))
+  let statistics = majas-statistics(node)
+  if statistics != none { par(statistics) }
   body
 }
 

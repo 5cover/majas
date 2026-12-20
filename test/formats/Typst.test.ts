@@ -110,6 +110,131 @@ describe('Typst output', () => {
     })
   })
 
+  describe('derived data', () => {
+    interface ViewNode {
+      title?: string
+      derived?: Record<string, unknown>
+      children: { items: ViewNode[] }
+    }
+    const files = () =>
+      new Map<string, string | Map<string, string>>([
+        ['a.py', 'x\ny\n'],
+        ['d', new Map([['\u00e9.txt', '\u00e9']])],
+        ['z.txt', ''],
+      ])
+    const publish = (yaml: string, tree = files()) =>
+      embedded(emitTypst(parseComposition(yaml, () => treeCorpus(tree)).root, '')) as ViewNode
+    const find = (node: ViewNode, title: string): ViewNode =>
+      node.title === title ? node : node.children.items.map(child => find(child, title)).find(Boolean)!
+
+    const edition = `style: { duplicates: true, hierarchy: unrestricted }
+presentation: { statistics: true }
+navigation: { fileIndex: true }
+contents:
+  a.py:
+  d:
+    \u00e9.txt:
+  Group:
+    '': { path: null }
+    Again:
+      '': { path: a.py }
+    z.txt:
+`
+
+    it('summarizes every level with children, counting each occurrence', () => {
+      const root = publish(edition)
+      assert.equal(root.derived?.statistics, undefined)
+      assert.deepEqual(find(root, 'd').derived?.statistics, {
+        files: 1,
+        lines: 1,
+        bytes: 2,
+        display: { files: '1', lines: '1', size: '2 B' },
+      })
+      assert.deepEqual(find(root, 'Group').derived?.statistics, {
+        files: 2,
+        lines: 2,
+        bytes: 4,
+        display: { files: '2', lines: '2', size: '4 B' },
+      })
+      assert.equal(find(root, 'a.py').derived?.statistics, undefined)
+    })
+
+    it('counts lines by line feed, with an unterminated last line', () => {
+      const lines = (text: string) => {
+        const root = publish(
+          'presentation: { statistics: true }\ncontents:\n  d:\n    f.txt:\n',
+          new Map([['d', new Map([['f.txt', text]])]])
+        )
+        return (find(root, 'd').derived?.statistics as { lines: number }).lines
+      }
+      assert.deepEqual(['', 'a', 'a\n', '\n', 'a\r\nb', 'a\n\nb\n'].map(lines), [0, 1, 1, 1, 2, 3])
+    })
+
+    it('formats numbers for the document language, never the host', () => {
+      const big = new Map([['d', new Map([['f.txt', '\n'.repeat(2416)]])]])
+      const display = (language: string) =>
+        find(publish(`${language}presentation: { statistics: true }\ncontents:\n  d:\n    f.txt:\n`, big), 'd').derived
+          ?.statistics as { display: object }
+      assert.deepEqual(display('').display, { files: '1', lines: '2,416', size: '2.36 KiB' })
+      assert.deepEqual(display('language: fr\n').display, { files: '1', lines: '2\u202f416', size: '2,36 KiB' })
+    })
+
+    it('omits lines and size when some file content is unknown', () => {
+      const root: IRNode = {
+        children: {
+          ordered: true,
+          items: [
+            {
+              title: 'tree',
+              metadata: { presentation: { statistics: true }, source: { kind: 'directory', path: 'tree' } },
+              children: {
+                ordered: true,
+                items: [{ title: 'a', metadata: { source: { kind: 'file', path: 'tree/a' } } }],
+              },
+            },
+          ],
+        },
+      }
+      const view = embedded(emitTypst(root, '')) as ViewNode
+      assert.deepEqual(find(view, 'tree').derived?.statistics, { files: 1, display: { files: '1' } })
+    })
+
+    it('indexes published files as their sorted directory tree', () => {
+      const root = publish(edition)
+      assert.deepEqual(root.derived?.fileIndex, [
+        { name: 'a.py', path: 'a.py', kind: 'file', depth: 0, occurrences: [0, 2] },
+        { name: 'd', path: 'd', kind: 'directory', depth: 0 },
+        { name: '\u00e9.txt', path: 'd/\u00e9.txt', kind: 'file', depth: 1, occurrences: [1] },
+        { name: 'z.txt', path: 'z.txt', kind: 'file', depth: 0, occurrences: [3] },
+      ])
+      assert.deepEqual(
+        ['a.py', '\u00e9.txt', 'Again', 'z.txt'].map(title => find(root, title).derived?.occurrence),
+        [0, 1, 2, 3]
+      )
+      assert.equal(find(root, 'Group').derived?.occurrence, undefined)
+    })
+
+    it('reconstructs intermediate directories without editorial levels', () => {
+      const tree = new Map([['a', new Map([['b', new Map([['c.py', '']])]])]])
+      const root = publish(
+        "style: { hierarchy: unrestricted }\nnavigation: { fileIndex: true }\ncontents:\n  Chapter:\n    '': { path: a/b/c.py }\n",
+        tree as never
+      )
+      assert.deepEqual(
+        (root.derived?.fileIndex as { path: string; kind: string }[]).map(e => `${e.kind} ${e.path}`),
+        ['directory a', 'directory a/b', 'file a/b/c.py']
+      )
+    })
+
+    it('derives nothing unless requested', () => {
+      const program = emitTypst(
+        parseComposition('contents:\n  a.py:\n  d:\n    \u00e9.txt:\n', () => treeCorpus(files())).root,
+        ''
+      )
+      assert.equal(JSON.stringify(embedded(program)).includes('derived'), false)
+    })
+  })
+
   it('passes the parts of the document language that Typst accepts', () => {
     const binding = (language?: string) =>
       /^#let majas-text-language = (.*)$/m.exec(

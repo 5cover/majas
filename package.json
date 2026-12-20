@@ -90,6 +90,7 @@
     "mdast-util-from-markdown": "^2.1.0",
     "micromark-util-decode-numeric-character-reference": "^2.0.2",
     "picomatch": "^4.0.7",
+    "pretty-bytes": "^7.2.0",
     "sanitize-filename": "^1.6.5",
     "simple-git": "^4.3.0",
     "squrly-format": "^1.0.1",

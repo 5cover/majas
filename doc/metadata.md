@@ -28,6 +28,7 @@ All namespaces and fields are optional, except the members of a present `source`
 | `presentation.lineNumbers`     | Boolean. Logical line numbers for listings.                                                                                                                                                                     |
 | `presentation.highlighting`    | Boolean. Syntax highlighting where a language is known. `false` wins over a language hint.                                                                                                                      |
 | `presentation.showPath`        | Boolean. Show the original path with a file.                                                                                                                                                                    |
+| `presentation.statistics`      | Boolean. Show the files, lines and size below a level with children. Default false.                                                                                                                             |
 | `presentation.pageBreakBefore` | Boolean. Start this level on a new page. Never inherited.                                                                                                                                                       |
 | `document.authors`             | Ordered list of strings, on the root.                                                                                                                                                                           |
 | `document.date`                | Literal string, on the root.                                                                                                                                                                                    |
@@ -35,6 +36,7 @@ All namespaces and fields are optional, except the members of a present `source`
 | `document.language`            | Natural-language tag, on the root.                                                                                                                                                                              |
 | `navigation.toc`               | Boolean, on the root. Show the table of contents.                                                                                                                                                               |
 | `navigation.tocDepth`          | Positive integer, on the root. Deepest level listed, the first level being 1.                                                                                                                                   |
+| `navigation.fileIndex`         | Boolean, on the root. Add an index of the published files, arranged as their directory tree. Default false.                                                                                                     |
 | `inventory`                    | On an inventory root: portable `root`, optional `include` and `exclude` lists, and `git` (`auto` or `off`). Lets an inventory saved as IR be written as a composition. Never causes a renderer to access files. |
 
 Producers:

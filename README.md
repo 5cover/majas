@@ -283,6 +283,7 @@ const program = emitTypst(book, { preamble: builtinPreamble('book') })
 
 - Added publishing of a working tree as a book: YAML compositions (`comp`) as input and output, literal and tree filesystem input modes with Git-aware discovery, and standalone Typst output (`typ`) with `default` and `book` preambles. See [Publishing source code as a book](#publishing-source-code-as-a-book).
 - Added optional JSON metadata to IR nodes, typed by a generic parameter and preserved by the IR JSON codec. Metadata that would not serialize faithfully is rejected with its location.
+- Added opt-in chapter statistics (`presentation.statistics`) and a file index appendix (`navigation.fileIndex`) to Typst output; see [Typst publishing](doc/typst.md#statistics-and-file-index).
 - Added `--check` to validate an input without converting it.
 - Formats now declare which directions they support, and help lists the options of each direction.
 - Fixed format option parsing: boolean options no longer consume the next argument (`--out-html -2 md` works), and text options keep numeric-looking values as text (`--out-replace 0` works). Only invocations that previously failed change meaning.

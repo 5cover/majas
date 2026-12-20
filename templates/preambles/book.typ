@@ -46,11 +46,18 @@
     pagebreak(weak: true)
   }
   body
+  let files = majas-file-index(node)
+  if files != none {
+    heading(numbering: none)[File index]
+    files
+  }
 }
 
 #let render-section(node, depth, body) = {
   if majas-preference(node, "pageBreakBefore", false) { pagebreak(weak: true) }
   heading(level: depth, majas-title(node))
+  let statistics = majas-statistics(node)
+  if statistics != none { block(below: 0.9em, text(size: 8pt, fill: luma(110), statistics)) }
   body
 }
 

@@ -58,6 +58,10 @@
           "description": "Deepest level shown in the table of contents, the first level being 1.",
           "type": "integer",
           "minimum": 1
+        },
+        "fileIndex": {
+          "description": "Add an index of the published files, arranged as their directory tree, with links to their pages. Default false.",
+          "type": "boolean"
         }
       }
     }
@@ -99,6 +103,10 @@
         "lineNumbers": { "type": "boolean" },
         "highlighting": { "type": "boolean" },
         "showPath": { "type": "boolean" },
+        "statistics": {
+          "description": "Show the number of files, lines and bytes below each level with children. Default false.",
+          "type": "boolean"
+        },
         "pageBreakBefore": { "type": "boolean" }
       }
     },

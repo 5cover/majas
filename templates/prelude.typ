@@ -29,6 +29,45 @@
   if text.ends-with("\r\n") { text.slice(0, -2) } else if text.ends-with("\n") { text.slice(0, -1) } else { text }
 }
 
+// Values majas derived from the tree: optional occurrence, statistics and fileIndex.
+#let majas-derived(node) = node.at("derived", default: (:))
+
+// The statistics of a level with children, such as "18 files, 2,416 lines and 78.4 KiB" separated by middle dots, or
+// none when not requested. Lines and size are omitted when some file content is unknown.
+#let majas-statistics(node) = {
+  let statistics = majas-derived(node).at("statistics", default: none)
+  if statistics == none { return none }
+  let shown = statistics.display
+  let parts = (shown.files + if statistics.files == 1 { " file" } else { " files" },)
+  if "lines" in shown { parts.push(shown.lines + if statistics.lines == 1 { " line" } else { " lines" }) }
+  if "size" in shown { parts.push(shown.size) }
+  parts.join([ #sym.dot.c ])
+}
+
+// The index of published files as their directory tree, with links to the page of every occurrence, or none when not
+// requested or empty.
+#let majas-file-index(root, indent: 1.2em) = {
+  let entries = majas-derived(root).at("fileIndex", default: ())
+  if entries.len() == 0 { return none }
+  context {
+    let locations = (:)
+    for marker in query(<majas-occurrence>) { locations.insert(str(marker.value), marker.location()) }
+    for entry in entries {
+      let name = raw(if entry.kind == "directory" { entry.name + "/" } else { entry.name })
+      let pages = entry
+        .at("occurrences", default: ())
+        .map(id => {
+          let location = locations.at(str(id))
+          let pattern = location.page-numbering()
+          link(location, numbering(if pattern == none { "1" } else { pattern }, ..counter(page).at(location)))
+        })
+      block(above: 0.5em, below: 0.5em, pad(left: entry.depth * indent, if pages.len() == 0 { name } else {
+        [#name #box(width: 1fr, repeat[.]) #pages.join(", ")]
+      }))
+    }
+  }
+}
+
 // Document facts of the root: optional authors, date, description and language.
 #let majas-document(node) = majas-metadata(node, "document")
 

@@ -3,6 +3,8 @@ import type IRNode from '../core/IRNode.js'
 import { findMetadataError } from '../core/IRNode.js'
 import { findPublicationError, type PublicationMetadata } from '../publication.js'
 import { template } from '../templates.js'
+import { compareCodePoints } from '../util/string.js'
+import prettyBytes from 'pretty-bytes'
 
 export const BuiltinPreambles = ['default', 'book'] as const
 
@@ -11,22 +13,149 @@ export function builtinPreamble(name: (typeof BuiltinPreambles)[number]): string
   return template(`preambles/${name}.typ`)
 }
 
+/** One line of the file index: a directory or a file, in tree order, with the occurrences of a file. */
+interface IndexEntry {
+  name: string
+  path: string
+  kind: 'file' | 'directory'
+  depth: number
+  occurrences?: number[]
+}
+
+/** Totals of a subtree. Formatted values follow the document language; lines and size are absent when unknown. */
+interface Statistics {
+  files: number
+  lines?: number
+  bytes?: number
+  display: { files: string; lines?: string; size?: string }
+}
+
+/** Values majas computes from the tree, so the Typst program only lays them out. */
+interface Derived {
+  occurrence?: number
+  statistics?: Statistics
+  fileIndex?: IndexEntry[]
+}
+
 interface View {
   title?: string
   content?: string
   metadata?: object
+  derived?: Derived
   children: { ordered: boolean; items: View[] }
 }
 
-/** The data view passed to preambles: absent children become an empty ordered collection. */
-function view(node: IRNode<object>): View {
-  const items = node.children?.items ?? []
-  return {
-    ...(node.title !== undefined && { title: node.title }),
-    ...(node.content !== undefined && { content: node.content }),
-    ...(node.metadata !== undefined && { metadata: node.metadata }),
-    children: { ordered: items.length ? node.children!.ordered : true, items: items.map(view) },
+interface Totals {
+  files: number
+  lines: number
+  bytes: number
+  complete: boolean
+}
+
+/** The number of lines of a text: one per line feed, plus an unterminated last line. */
+function countLines(text: string) {
+  return text === '' ? 0 : text.split('\n').length - (text.endsWith('\n') ? 1 : 0)
+}
+
+/**
+ * Builds the data view passed to preambles. Absent children become an empty ordered collection. File occurrences are
+ * numbered in reading order when the root requests a file index, and levels requesting statistics receive the totals
+ * of their subtree, counting every occurrence.
+ */
+function view(root: IRNode<PublicationMetadata>, locale: string): View {
+  const numbers = new Intl.NumberFormat(locale)
+  const indexed = root.metadata?.navigation?.fileIndex === true
+  const occurrences: { path: string; id: number }[] = []
+  const walk = (node: IRNode<PublicationMetadata>): [View, Totals] => {
+    const derived: Derived = {}
+    const totals: Totals = { files: 0, lines: 0, bytes: 0, complete: true }
+    const source = node.metadata?.source
+    if (source?.kind === 'file') {
+      totals.files = 1
+      if (node.content === undefined) totals.complete = false
+      else {
+        totals.lines = countLines(node.content)
+        totals.bytes = Buffer.byteLength(node.content, 'utf8')
+      }
+      if (indexed) {
+        derived.occurrence = occurrences.length
+        occurrences.push({ path: source.path, id: derived.occurrence })
+      }
+    }
+    const items = node.children?.items ?? []
+    const children = items.map(child => {
+      const [childView, childTotals] = walk(child)
+      totals.files += childTotals.files
+      totals.lines += childTotals.lines
+      totals.bytes += childTotals.bytes
+      totals.complete &&= childTotals.complete
+      return childView
+    })
+    if (node !== root && items.length && node.metadata?.presentation?.statistics === true)
+      derived.statistics = {
+        files: totals.files,
+        ...(totals.complete && { lines: totals.lines, bytes: totals.bytes }),
+        display: {
+          files: numbers.format(totals.files),
+          ...(totals.complete && {
+            lines: numbers.format(totals.lines),
+            size: prettyBytes(totals.bytes, { binary: true, locale }),
+          }),
+        },
+      }
+    if (node === root && indexed) derived.fileIndex = fileIndex(occurrences)
+    return [
+      {
+        ...(node.title !== undefined && { title: node.title }),
+        ...(node.content !== undefined && { content: node.content }),
+        ...(node.metadata !== undefined && { metadata: node.metadata }),
+        ...(Object.keys(derived).length && { derived }),
+        children: { ordered: items.length ? node.children!.ordered : true, items: children },
+      },
+      totals,
+    ]
   }
+  return walk(root)[0]
+}
+
+interface IndexDirectory {
+  directories: Map<string, IndexDirectory>
+  files: Map<string, number[]>
+}
+
+/**
+ * Arranges file occurrences as the directory tree of their source paths, with intermediate directories and siblings
+ * in code point order. A file occurring several times is one entry listing every occurrence.
+ */
+function fileIndex(occurrences: readonly { path: string; id: number }[]): IndexEntry[] {
+  const top: IndexDirectory = { directories: new Map(), files: new Map() }
+  for (const { path, id } of occurrences) {
+    const names = path.split('/')
+    let directory = top
+    for (const name of names.slice(0, -1)) {
+      let next = directory.directories.get(name)
+      if (!next) directory.directories.set(name, (next = { directories: new Map(), files: new Map() }))
+      directory = next
+    }
+    const file = names[names.length - 1]
+    directory.files.set(file, [...(directory.files.get(file) ?? []), id])
+  }
+  const entries: IndexEntry[] = []
+  const flatten = (directory: IndexDirectory, prefix: string, depth: number) => {
+    const names = [...new Set([...directory.directories.keys(), ...directory.files.keys()])].sort(compareCodePoints)
+    for (const name of names) {
+      const path = prefix ? `${prefix}/${name}` : name
+      const sub = directory.directories.get(name)
+      if (sub) {
+        entries.push({ name, path, kind: 'directory', depth })
+        flatten(sub, path, depth + 1)
+      }
+      const ids = directory.files.get(name)
+      if (ids) entries.push({ name, path, kind: 'file', depth, occurrences: ids })
+    }
+  }
+  flatten(top, '', 0)
+  return entries
 }
 
 /**
@@ -36,7 +165,9 @@ function view(node: IRNode<object>): View {
 export function emitTypst(root: IRNode<object>, preamble: string): string {
   const invalid = findMetadataError(root) ?? findPublicationError(root)
   if (invalid) throw new DiagnosticError([`cannot emit Typst: ${invalid}`])
-  const json = JSON.stringify(view(root), (key, value: unknown) => {
+  const publication = root as IRNode<PublicationMetadata>
+  const locale = documentLocale(publication)
+  const json = JSON.stringify(view(publication, locale?.baseName ?? 'en'), (key, value: unknown) => {
     if (/\p{Surrogate}/u.test(key) || (typeof value === 'string' && /\p{Surrogate}/u.test(value)))
       throw new DiagnosticError(['cannot emit Typst: the document contains a lone surrogate, which is not valid text'])
     return value
@@ -47,7 +178,7 @@ export function emitTypst(root: IRNode<object>, preamble: string): string {
     '// ---- majas helpers ----',
     template('prelude.typ'),
     '// `text` arguments for the document language.',
-    `#let majas-text-language = ${textLanguage(root as IRNode<PublicationMetadata>)}`,
+    `#let majas-text-language = ${textLanguage(locale)}`,
     '',
     '// ---- preamble ----',
     preamble.endsWith('\n') ? preamble : preamble + '\n',
@@ -65,19 +196,23 @@ function typstString(text: string) {
   return `"${text.replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"`
 }
 
-/**
- * Typst `text` arguments for the root's language tag, parsed by Intl.Locale. Typst accepts only two- or three-letter
- * languages and two-letter regions; other subtags stay in the metadata only.
- */
-function textLanguage(root: IRNode<PublicationMetadata>) {
+/** The root's language tag parsed by Intl.Locale, or `undefined` without one. */
+function documentLocale(root: IRNode<PublicationMetadata>): Intl.Locale | undefined {
   const tag = root.metadata?.document?.language
-  if (tag === undefined) return '(:)'
-  let locale: Intl.Locale
+  if (tag === undefined) return undefined
   try {
-    locale = new Intl.Locale(tag)
+    return new Intl.Locale(tag)
   } catch {
     throw new DiagnosticError([`cannot emit Typst: document.language '${tag}' is not a valid language tag`])
   }
+}
+
+/**
+ * Typst `text` arguments for the document locale. Typst accepts only two- or three-letter languages and two-letter
+ * regions; other subtags stay in the metadata only.
+ */
+function textLanguage(locale: Intl.Locale | undefined) {
+  if (locale === undefined) return '(:)'
   const parts = [
     ...(/^[a-z]{2,3}$/.test(locale.language) ? [`lang: ${typstString(locale.language)}`] : []),
     ...(locale.region !== undefined && /^[A-Z]{2}$/.test(locale.region)

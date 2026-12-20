@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type IRNode from '../src/core/IRNode.js'
 import { builtinPreamble, emitTypst } from '../src/formats/Typst.js'
+import { parseComposition, treeCorpus } from '../src/index.js'
 import type { PublicationMetadata } from '../src/publication.js'
 
 for (const key of Object.keys(process.env)) if (key.startsWith('GIT_')) Reflect.deleteProperty(process.env, key)
@@ -188,6 +189,23 @@ describe('compiled Typst publications', { skip: !typstAvailable && 'typst is not
       assert.deepEqual(entries, [1, 2, 1, 2, 2])
     }
   })
+
+  for (const preamble of ['book', 'default'] as const)
+    it(`renders statistics and a file index with the ${preamble} preamble`, () => {
+      const tree = new Map<string, string | Map<string, string>>([
+        ['a.py', 'a = 1\n'],
+        ['d', new Map([['b.py', 'b = 2\n']])],
+      ])
+      const document = parseComposition(
+        `style: { duplicates: true, hierarchy: unrestricted }\npresentation: { statistics: true }\nnavigation: { fileIndex: true }\ncontents:\n  Chapter:\n    '': { path: null }\n    a.py:\n    d:\n      b.py:\n  Again:\n    '': { path: a.py }\n`,
+        () => treeCorpus(tree)
+      )
+      const path = write(`index-${preamble}.typ`, emitTypst(document.root, builtinPreamble(preamble)))
+      const result = compile(path)
+      assert.equal(result.status, 0, result.stderr)
+      assert.deepEqual(query(path, '<majas-occurrence>', 'value'), [0, 1, 2])
+      assert.deepEqual(headings(path), ['Chapter', 'a.py', 'd', 'b.py', 'Again', 'File index'])
+    })
 
   it('uses a complete custom preamble that no longer exists on disk', () => {
     const preamble = builtinPreamble('default').replace('emph[Empty file]', 'emph[Nothing here]')

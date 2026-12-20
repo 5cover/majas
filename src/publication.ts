@@ -19,6 +19,8 @@ export interface Presentation {
   lineNumbers?: boolean
   highlighting?: boolean
   showPath?: boolean
+  /** Summarize the files below a level with children. */
+  statistics?: boolean
   /** Local to its node; never inherited. */
   pageBreakBefore?: boolean
 }
@@ -33,6 +35,8 @@ export interface DocumentFacts {
 export interface Navigation {
   toc?: boolean
   tocDepth?: number
+  /** Add an index of the published files, arranged as their directory tree. */
+  fileIndex?: boolean
 }
 
 /** Selection instructions of a filesystem inventory, recorded on its root so a composition can be emitted from it. */
@@ -53,7 +57,7 @@ export interface PublicationMetadata {
 }
 
 /** Inheritable presentation properties, in cascade order. */
-export const InheritedPresentation = ['lineNumbers', 'highlighting', 'showPath'] as const
+export const InheritedPresentation = ['lineNumbers', 'highlighting', 'showPath', 'statistics'] as const
 
 /** A normalized relative path: `.` or `/`-separated nonempty names other than `.` and `..`, without backslashes. */
 export const NormalizedPathPattern = '^(?:\\.|(?!\\.\\.?(?:/|$))[^/\\\\]+(?:/(?!\\.\\.?(?:/|$))[^/\\\\]+)*)$'
@@ -64,6 +68,7 @@ const presentationSchema = {
     lineNumbers: { type: 'boolean' },
     highlighting: { type: 'boolean' },
     showPath: { type: 'boolean' },
+    statistics: { type: 'boolean' },
     pageBreakBefore: { type: 'boolean' },
   },
 } as const
@@ -103,6 +108,7 @@ export const PublicationMetadataSchema = {
       properties: {
         toc: { type: 'boolean' },
         tocDepth: { type: 'integer', minimum: 1 },
+        fileIndex: { type: 'boolean' },
       },
     },
     inventory: {

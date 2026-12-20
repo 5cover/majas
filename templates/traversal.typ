@@ -31,7 +31,10 @@
     if top.next < top.node.children.items.len() {
       let child = top.node.children.items.at(top.next)
       stack.at(-1).next += 1
-      stack.push((node: child, depth: top.depth + 1, next: 0, parts: (_majas-local(child, top.depth + 1),)))
+      // A file occurrence listed in the file index is marked at the start of its body, after its heading.
+      let occurrence = majas-derived(child).at("occurrence", default: none)
+      let marker = if occurrence != none { [#metadata(occurrence)<majas-occurrence>] }
+      stack.push((node: child, depth: top.depth + 1, next: 0, parts: (marker, _majas-local(child, top.depth + 1))))
     } else {
       let frame = stack.pop()
       let body = frame.parts.join()

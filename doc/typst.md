@@ -9,9 +9,18 @@ typst compile book.typ
 
 Any IR tree can be published, including Markdown input, filesystem inventories and saved IR JSON. `typ` is output only.
 
+## Division of work
+
+Typst expresses the structure and layout of the document; TypeScript processes the IR.
+
+- TypeScript walks the tree once, while emitting, and computes every value that can be derived from the IR: counts, sizes, formatted numbers, indexes, ordering. It records them as data in the `derived` key of the data view, with the libraries of the JavaScript ecosystem, type checking and ordinary unit tests. Typst would recompute such values every time the document is evaluated.
+- Typst code only lays out data and resolves what exists only in the typeset document, such as page numbers and links. The generated program is fixed text: the helpers, the preamble and the traversal, followed by bindings of data. majas never generates Typst code that varies with the document.
+
+New publication features follow the same split: derive in TypeScript, embed as data, lay out in a helper or preamble.
+
 ## Compatibility
 
-The program is written for Typst 0.15 and was tested with Typst 0.15.1. It uses only the standard library and the fonts bundled with Typst: no file, package, network access or project font. The output of a given majas release is deterministic for the same document, preamble and options. Identical PDF bytes across Typst versions or font sets are not promised.
+The program is written for Typst 0.15 and was tested with Typst 0.15.1. It uses only the standard library and the fonts bundled with Typst: no file, package, network access or project font. The output of a given majas release is deterministic for the same document, preamble and options. Numbers are formatted for the document language, or English without one, with the Unicode locale data of the Node.js version running majas; the host locale is never used. Identical PDF bytes across Typst versions or font sets are not promised.
 
 ## What is published
 
@@ -27,6 +36,13 @@ The program is written for Typst 0.15 and was tested with Typst 0.15.1. It uses 
 Text is data. Titles, paths, source text and metadata are embedded as JSON in a Typst string literal and decoded by Typst, so a file containing `#import`, `= heading`, a raw fence, a comment or quotes prints literally. Listings keep indentation and tabs; one final line ending is not displayed as an empty line, and the embedded data keeps the text exactly. Line numbers are logical: a wrapped continuation stays beside its source line.
 
 Highlighting uses `content.language` when given, otherwise the extension of the file name; Typst shows unknown languages as plain text. `highlighting: false` wins over a language hint.
+
+### Statistics and file index
+
+Both are opt-in, in both built-in preambles.
+
+- With `presentation.statistics: true`, a level with children shows, after its heading, the number of files, lines and UTF-8 bytes of its whole editorial subtree, for example 18 files &middot; 2,416 lines &middot; 78.4 KiB. Totals describe the material below the level, which may come from several directories, and count every occurrence of a repeated file. Lines are counted by line feed, plus an unterminated last line. When some file content is unknown, as in a tree inventory, only the number of files is shown.
+- With `navigation.fileIndex: true`, an unnumbered `File index` appendix lists the published files as their directory tree, rebuilt from the source paths of the IR without filesystem access. Siblings are sorted by Unicode code point, independently of the editorial order; intermediate directories appear even without a level of their own; editorial levels and directories without published files do not. A file occurring several times is listed once, with a link to the page of each occurrence.
 
 ## Preambles
 
@@ -57,7 +73,17 @@ The traversal renders a node's own body (one of the last three functions, or not
 
 ### Data view
 
-Every node is a dictionary with optional `title`, `content` and `metadata` keys, and `children: (ordered: bool, items: array)`, which is empty for leaves. An absent key stays absent, and metadata is the node's JSON data, including unknown namespaces. The same view is used at every depth.
+Every node is a dictionary with optional `title`, `content`, `metadata` and `derived` keys, and `children: (ordered: bool, items: array)`, which is empty for leaves. An absent key stays absent, and metadata is the node's JSON data, including unknown namespaces. The same view is used at every depth.
+
+`derived` holds what majas computed from the tree, when requested:
+
+| Key          | Node                                                | Value                                                                                                                                                 |
+| ------------ | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `occurrence` | File, with a file index                             | Number of the occurrence in reading order, from 0.                                                                                                    |
+| `statistics` | Level with children, with `presentation.statistics` | `files`, and `lines` and `bytes` when every content is known, with `display` strings `files`, `lines` and `size` formatted for the document language. |
+| `fileIndex`  | Root, with `navigation.fileIndex`                   | Entries in tree order: `name`, `path`, `kind` (`file` or `directory`), `depth` from 0, and `occurrences` for files.                                   |
+
+The traversal starts the body of every indexed file occurrence with an invisible `metadata` element holding its occurrence number and labeled `<majas-occurrence>`, so page references point after the heading.
 
 ### Helpers
 
@@ -73,6 +99,9 @@ The program defines these functions before the preamble; preambles may use them.
 | `majas-listing-text(node)`                       | The content without its final line ending.                                                                                                                                                                                       |
 | `majas-document(node)`, `majas-navigation(node)` | The root's `document` and `navigation` namespaces.                                                                                                                                                                               |
 | `majas-text-language`                            | A dictionary of `text` arguments (`lang`, `region`) for the root's `document.language`, parsed by majas with `Intl.Locale`; empty when there is no language or Typst cannot use it. Use it as `set text(..majas-text-language)`. |
+| `majas-derived(node)`                            | The node's `derived` values, or an empty dictionary.                                                                                                                                                                             |
+| `majas-statistics(node)`                         | The statistics of the node as content, its parts separated by middle dots, or `none` when not requested.                                                                                                                         |
+| `majas-file-index(root)`                         | The file index as content, with links to every occurrence, or `none` when not requested or empty.                                                                                                                                |
 | `majas-numbered(listing)`                        | A block listing with logical line numbers and indented wrapped continuations.                                                                                                                                                    |
 | `majas-breakable(body)`                          | Adds invisible break opportunities inside long runs without spaces, so long lines wrap instead of overflowing. No character is added to the text.                                                                                |
 
