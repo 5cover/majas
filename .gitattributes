@@ -1,0 +1,2 @@
+# Typst templates are embedded in generated programs, which must not depend on the platform of the checkout.
+*.typ text eol=lf

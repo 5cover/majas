@@ -3,8 +3,7 @@ import { readFileSync, writeFileSync } from 'fs'
 import { pathToFileURL } from 'url'
 
 export function readTemplates() {
-  const read = (path: string) =>
-    readFileSync(new URL(`../templates/${path}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n')
+  const read = (path: string) => readFileSync(new URL(`../templates/${path}`, import.meta.url), 'utf8')
   return {
     prelude: read('prelude.typ'),
     traversal: read('traversal.typ'),
