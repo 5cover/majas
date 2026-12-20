@@ -113,7 +113,10 @@ describe('compiled Typst publications', { skip: !typstAvailable && 'typst is not
     it(`prints arbitrary text literally with the ${preamble} preamble`, () => {
       const root: Node = {
         title: 'Literal #safety "edition"',
-        metadata: { presentation: { lineNumbers: true, highlighting: true, showPath: true } },
+        metadata: {
+          presentation: { lineNumbers: true, highlighting: true, showPath: true },
+          document: { language: 'fr-CA' },
+        },
         children: {
           ordered: true,
           items: [

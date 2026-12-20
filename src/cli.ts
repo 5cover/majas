@@ -5,7 +5,8 @@ import pkg from '../package.json' with { type: 'json' }
 import DiagnosticError from './core/DiagnosticError.js'
 import type { Format, OptionsSchema } from './core/Format.js'
 import formats from './core/formats.js'
-import { findFormat, inferFormat, map, optionKinds, preprocessOptionsArgs, readFromStdin } from './util/misc.js'
+import { buffer } from 'stream/consumers'
+import { findFormat, inferFormat, map, optionKinds, preprocessOptionsArgs } from './util/misc.js'
 
 const formatOptions = preprocessOptionsArgs(process.argv.slice(2), optionKinds(formats))
 const program = baseProgram
@@ -91,7 +92,7 @@ async function read(format: Format) {
   const input =
     format.input ?? program.error(`${format.displayName} does not support input; it can only be used with --to`)
   const pipeline = input.create(formatOptions.input)
-  const document = await pipeline.parse(input.ignoresInput ? '' : (program.args[0] ?? (await readFromStdin())))
+  const document = await pipeline.parse(input.ignoresInput ? '' : (program.args[0] ?? (await buffer(process.stdin))))
   return { pipeline, document }
 }
 

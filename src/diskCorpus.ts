@@ -1,6 +1,8 @@
 import fs from 'fs'
 import { dirname, isAbsolute, join, relative, sep } from 'path'
-import { simpleGit, type SimpleGit } from 'simple-git'
+import { findUpSync } from 'find-up'
+import isPathInside from 'is-path-inside'
+import { CheckRepoActions, simpleGit, type SimpleGit } from 'simple-git'
 import DiagnosticError from './core/DiagnosticError.js'
 import type { Corpus, CorpusEntry } from './corpus.js'
 
@@ -24,10 +26,7 @@ export async function openDiskCorpus(root: string, git: 'auto' | 'off'): Promise
   } catch (error) {
     throw new DiagnosticError([`root '${root}' is not an existing directory: ${message(error)}`])
   }
-  const inside = (path: string) => {
-    const rel = relative(realRoot, path)
-    return rel === '' || (rel !== '..' && !rel.startsWith('..' + sep) && !isAbsolute(rel))
-  }
+  const inside = (path: string) => path === realRoot || isPathInside(path, realRoot)
   const physical = (path: string) => {
     const real = fs.realpathSync.native(path === '.' ? root : join(root, ...path.split('/')))
     if (!inside(real)) throw new Error(`'${path}' resolves outside the root`)
@@ -65,19 +64,16 @@ export async function openDiskCorpus(root: string, git: 'auto' | 'off'): Promise
 
 async function gitFilter(root: string) {
   const git = simpleGit({ baseDir: root })
-  let insideWorkTree: string
-  try {
-    insideWorkTree = (await git.revparse(['--is-inside-work-tree'])).trim()
-  } catch (error) {
-    if (/not a git repository \(or any of the parent directories\)/i.test(message(error))) return undefined
-    if (/ENOENT/.test(message(error)) && !hasGitAncestor(root)) return undefined
+  const inWorkTree = await git.checkIsRepo(CheckRepoActions.IN_TREE).catch((error: unknown) => error)
+  if (inWorkTree !== true) {
+    // A repository is detected by a `.git` entry above the root; one that Git cannot evaluate must not be ignored.
+    const detected = findUpSync('.git', { cwd: root, type: 'both' })
+    if (detected === undefined) return undefined
     throw new DiagnosticError([
-      `cannot evaluate the Git repository governing '${root}': ${message(error).trim()}`,
-      `  Install Git or ${gitOptOut}.`,
+      `cannot evaluate the Git repository at '${dirname(detected)}': ${inWorkTree === false ? 'the root is not inside its working tree' : message(inWorkTree).trim()}`,
+      `  Install or repair Git, or ${gitOptOut}.`,
     ])
   }
-  if (insideWorkTree !== 'true')
-    throw new DiagnosticError([`root '${root}' is not inside a Git working tree; ${gitOptOut}`])
   const listed = (await git.raw(['ls-files', '-z', '--cached', '--others', '--exclude-standard']))
     .split('\0')
     .filter(Boolean)
@@ -92,13 +88,6 @@ async function gitFilter(root: string) {
 export function portableRoot(root: string): string | undefined {
   const rel = relative(process.cwd(), root)
   return isAbsolute(rel) ? undefined : rel.split(sep).join('/') || '.'
-}
-
-function hasGitAncestor(path: string): boolean {
-  for (let dir = path, parent = dirname(dir); ; dir = parent, parent = dirname(dir)) {
-    if (fs.existsSync(join(dir, '.git'))) return true
-    if (parent === dir) return false
-  }
 }
 
 function message(error: unknown) {

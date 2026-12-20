@@ -10,7 +10,8 @@ import { compileSelection, type Selection } from '../glob.js'
 import { decodeText } from '../corpus.js'
 import * as Composition from '../formats/Composition.js'
 import * as Typst from '../formats/Typst.js'
-import { isAbsolute, relative, resolve, sep } from 'path'
+import { relative, resolve, sep } from 'path'
+import isPathInside from 'is-path-inside'
 import { Ajv, type Schema } from 'ajv'
 import { wrapValidatorAsTypeGuard } from 'json-schema-to-ts'
 import { decodeRawInput } from './Formatter.js'
@@ -420,10 +421,9 @@ function compositionFormat(): Format {
 
 /** Whether a new file at an absolute path would be eligible under a selection below a root. */
 async function claimsNew(root: string, corpus: DiskCorpus, selection: Selection, path: string) {
-  const rel = relative(root, path)
-  if (rel === '' || rel === '..' || rel.startsWith('..' + sep) || isAbsolute(rel)) return false
+  if (!isPathInside(path, root)) return false
   const selected = compileSelection(selection)
-  const posixPath = rel.split(sep).join('/')
+  const posixPath = relative(root, path).split(sep).join('/')
   return typeof selected === 'function' && selected(posixPath) && !(await corpus.ignoresNew(posixPath))
 }
 

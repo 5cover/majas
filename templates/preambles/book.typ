@@ -15,7 +15,7 @@
     description: facts.at("description", default: none),
   )
   set page(paper: "a5", margin: (x: 1.6cm, y: 1.8cm), numbering: "1")
-  set text(size: 9.5pt, ..majas-text-language(facts.at("language", default: none)))
+  set text(size: 9.5pt, ..majas-text-language)
   set par(justify: false, leading: 0.6em)
   set heading(numbering: "1.1")
   show heading: set block(above: 1.4em, below: 0.7em)

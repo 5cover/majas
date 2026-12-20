@@ -118,23 +118,6 @@ export function preprocessOptionsArgs(args: readonly string[], kinds: OptionKind
   }
 }
 
-const te = new TextEncoder()
-export async function readFromStdin() {
-  return new Promise((resolve, reject) => {
-    const chunks: Uint8Array[] = []
-
-    process.stdin.on('data', chunk => {
-      chunks.push(typeof chunk === 'string' ? te.encode(chunk) : chunk)
-    })
-
-    process.stdin.on('end', () => {
-      resolve(Buffer.concat(chunks))
-    })
-
-    process.stdin.on('error', reject)
-  })
-}
-
 export function inferFormat(path: string): Format | undefined {
   const ext = p.extname(path).slice(1)
   for (const format of formats) {

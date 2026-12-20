@@ -21,7 +21,7 @@
     author: facts.at("authors", default: ()),
     description: facts.at("description", default: none),
   )
-  set text(..majas-text-language(facts.at("language", default: none)))
+  set text(..majas-text-language)
   if "title" in node { title(node.title) }
   if "authors" in facts and facts.authors.len() > 0 { par(facts.authors.join(", ")) }
   if "date" in facts { par(facts.date) }

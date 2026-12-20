@@ -1,4 +1,5 @@
 import { Ajv } from 'ajv'
+import pointer from 'json-pointer'
 import type IRNode from './core/IRNode.js'
 import { describeNode } from './core/IRNode.js'
 
@@ -129,10 +130,8 @@ export function findPublicationError(root: IRNode<object>): string | undefined {
     const [node, indexes] = entry
     if (node.metadata !== undefined && !validate(node.metadata)) {
       const error = validate.errors![0]
-      const property = error.instancePath
-        .split('/')
-        .slice(1)
-        .map(segment => segment.replaceAll('~1', '/').replaceAll('~0', '~'))
+      const property = pointer
+        .parse(error.instancePath)
         .map(segment => (/^[A-Za-z_$][\w$]*$/.test(segment) ? `.${segment}` : `[${segment}]`))
         .join('')
       return `${describeNode(indexes, node)}: metadata${property} ${error.message ?? 'is invalid'}`

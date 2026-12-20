@@ -112,6 +112,19 @@ describe('Typst output', () => {
     })
   })
 
+  it('passes the parts of the document language that Typst accepts', () => {
+    const binding = (language?: string) =>
+      /^#let majas-text-language = (.*)$/m.exec(
+        emitTypst(language === undefined ? {} : { metadata: { document: { language } } }, '')
+      )?.[1]
+    assert.equal(binding(), '(:)')
+    assert.equal(binding('fr-CA'), '(lang: "fr", region: "CA",)')
+    assert.equal(binding('EN-us'), '(lang: "en", region: "US",)')
+    assert.equal(binding('es-419'), '(lang: "es",)')
+    assert.equal(binding('english'), '(:)')
+    assert.throws(() => binding('en_US'), /document\.language 'en_US' is not a valid language tag/)
+  })
+
   it('validates metadata before embedding it', () => {
     assert.throws(
       () => emitTypst({ children: { ordered: true, items: [{ metadata: { a: NaN } }] } }, ''),

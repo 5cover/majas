@@ -1,4 +1,5 @@
 import { Ajv } from 'ajv'
+import pointer from 'json-pointer'
 import { posix } from 'path'
 import {
   Document as YamlDocument,
@@ -131,10 +132,7 @@ export function loadComposition(text: string, name = '<composition>'): LoadedCom
   if (!validateSchema(data)) {
     throw new DiagnosticError(
       validateSchema.errors!.map(error => {
-        const segments = error.instancePath
-          .split('/')
-          .slice(1)
-          .map(s => s.replaceAll('~1', '/').replaceAll('~0', '~'))
+        const segments = pointer.parse(error.instancePath)
         const extra = (error.params as { additionalProperty?: string }).additionalProperty
         const node =
           extra === undefined
@@ -152,6 +150,15 @@ export function loadComposition(text: string, name = '<composition>'): LoadedCom
   const rootError = checkExpression(root)
   if (rootError)
     throw new DiagnosticError([`${at((document.get('root', true) as YamlNode).range?.[0])}: root ${rootError}`])
+  if (data.language !== undefined) {
+    try {
+      new Intl.Locale(data.language)
+    } catch {
+      throw new DiagnosticError([
+        `${at((document.get('language', true) as YamlNode).range?.[0])}: language '${data.language}' is not a valid language tag`,
+      ])
+    }
+  }
   return {
     name,
     data,

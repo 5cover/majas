@@ -35,16 +35,6 @@
 // Navigation settings of the root: optional toc and tocDepth.
 #let majas-navigation(node) = majas-metadata(node, "navigation")
 
-// Text language and region arguments for a natural-language tag such as "en-US", or none if it is not of that form.
-#let majas-text-language(tag) = {
-  if tag == none { return (:) }
-  let parts = tag.split("-")
-  if parts.first().match(regex("^[A-Za-z]{2,3}$")) == none { return (:) }
-  let arguments = (lang: lower(parts.first()))
-  if parts.len() > 1 and parts.at(1).match(regex("^[A-Za-z]{2}$")) != none { arguments.region = upper(parts.at(1)) }
-  arguments
-}
-
 // A block listing with logical line numbers. Wrapped continuations stay beside their source line, indented.
 #let majas-numbered(listing, number-style: it => text(fill: luma(140), it), hanging: 2em) = {
   show raw.where(block: true): it => grid(

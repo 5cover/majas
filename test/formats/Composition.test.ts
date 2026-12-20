@@ -221,6 +221,14 @@ describe('composition input', () => {
     for (const [yaml, message] of cases) assert.match(diagnostics(() => resolve(yaml)).join('\n'), message, yaml)
   })
 
+  it('rejects an invalid language tag with its position', () => {
+    assert.deepEqual(
+      diagnostics(() => resolve('language: en_US\ncontents: {}\n')),
+      ["book.yaml:1:11: language 'en_US' is not a valid language tag"]
+    )
+    assert.deepEqual(resolve('language: fr-CA\ncontents: {}\n').metadata, { document: { language: 'fr-CA' } })
+  })
+
   it('rejects absolute, escaping and non-portable paths', () => {
     const cases: [string, RegExp][] = [
       ["contents:\n  a:\n    '': { path: /etc/passwd }\n", /paths must be relative/],
