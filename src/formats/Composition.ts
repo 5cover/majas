@@ -20,6 +20,7 @@ import type IRNode from '../core/IRNode.js'
 import { describeNode } from '../core/IRNode.js'
 import { checkExpression, CorpusResolver, decodeText, isBelow, joinPath, parentPath, type Corpus } from '../corpus.js'
 import { discover } from '../discovery.js'
+import { findMessageError, type MessageId, type MessageOverrides } from '../messages.js'
 import {
   findPublicationError,
   InheritedPresentation,
@@ -40,6 +41,7 @@ interface CompositionData {
   date?: string
   description?: string
   language?: string
+  messages?: MessageOverrides
   style?: { duplicates?: boolean; exhaustive?: boolean; hierarchy?: Hierarchy }
   include?: string[]
   exclude?: string[]
@@ -159,6 +161,13 @@ export function loadComposition(text: string, name = '<composition>'): LoadedCom
       ])
     }
   }
+  const locale = data.language === undefined ? 'en' : new Intl.Locale(data.language).baseName
+  const messageErrors = Object.entries(data.messages ?? {}).flatMap(([id, message]) => {
+    const error = findMessageError(id as MessageId, message, locale)
+    const node = document.getIn(['messages', id], true) as YamlNode
+    return error === undefined ? [] : [`${at(node.range?.[0])}: message '${id}' cannot be formatted: ${error}`]
+  })
+  if (messageErrors.length) throw new DiagnosticError(messageErrors)
   return {
     name,
     data,
@@ -383,6 +392,7 @@ export function resolveComposition(loaded: LoadedComposition, corpus: Corpus): I
     ...(data.date !== undefined && { date: data.date }),
     ...(data.description !== undefined && { description: data.description }),
     ...(data.language !== undefined && { language: data.language }),
+    ...(data.messages && Object.keys(data.messages).length && { messages: data.messages }),
   }
   const metadata: PublicationMetadata = {
     ...(Object.keys(facts).length && { document: facts }),

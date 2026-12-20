@@ -192,16 +192,8 @@ contents:
     it('summarizes every level with children, counting each occurrence', () => {
       const root = publish(edition)
       assert.equal(root.derived?.statistics, undefined)
-      assert.deepEqual(find(root, 'd').derived?.statistics, {
-        files: 1,
-        lines: 1,
-        display: { files: '1', lines: '1', size: '2 B' },
-      })
-      assert.deepEqual(find(root, 'Group').derived?.statistics, {
-        files: 2,
-        lines: 2,
-        display: { files: '2', lines: '2', size: '4 B' },
-      })
+      assert.deepEqual(find(root, 'd').derived?.statistics, { files: '1 file', lines: '1 line', size: '2 B' })
+      assert.deepEqual(find(root, 'Group').derived?.statistics, { files: '2 files', lines: '2 lines', size: '4 B' })
       assert.equal(find(root, 'a.py').derived?.statistics, undefined)
     })
 
@@ -211,18 +203,57 @@ contents:
           'presentation: { statistics: true }\ncontents:\n  d:\n    f.txt:\n',
           new Map([['d', new Map([['f.txt', text]])]])
         )
-        return (find(root, 'd').derived?.statistics as { lines: number }).lines
+        return (find(root, 'd').derived?.statistics as { lines: string }).lines
       }
-      assert.deepEqual(['', 'a', 'a\n', '\n', 'a\r\nb', 'a\n\nb\n'].map(lines), [0, 1, 1, 1, 2, 3])
+      assert.deepEqual(['', 'a', 'a\n', '\n', 'a\r\nb', 'a\n\nb\n'].map(lines), [
+        '0 lines',
+        '1 line',
+        '1 line',
+        '1 line',
+        '2 lines',
+        '3 lines',
+      ])
     })
 
     it('formats numbers for the document language, never the host', () => {
       const big = new Map([['d', new Map([['f.txt', '\n'.repeat(2416)]])]])
-      const display = (language: string) =>
-        find(publish(`${language}presentation: { statistics: true }\ncontents:\n  d:\n    f.txt:\n`, big), 'd').derived
-          ?.statistics as { display: object }
-      assert.deepEqual(display('').display, { files: '1', lines: '2,416', size: '2.36 KiB' })
-      assert.deepEqual(display('language: fr\n').display, { files: '1', lines: '2\u202f416', size: '2,36 KiB' })
+      const statistics = (header: string) =>
+        find(publish(`${header}presentation: { statistics: true }\ncontents:\n  d:\n    f.txt:\n`, big), 'd').derived
+          ?.statistics
+      assert.deepEqual(statistics(''), { files: '1 file', lines: '2,416 lines', size: '2.36 KiB' })
+      assert.deepEqual(statistics('language: fr\n'), { files: '1 file', lines: '2\u202f416 lines', size: '2,36 KiB' })
+    })
+
+    it('uses the translations of the composition with the plural rules of its language', () => {
+      const french = `language: fr
+messages:
+  files: '{count, plural, one {# fichier} other {# fichiers}}'
+  lines: '{count, plural, one {# ligne} other {# lignes}}'
+  fileIndex: Index des fichiers
+  emptyFile: Fichier vide
+  untitled: Sans titre
+presentation: { statistics: true }
+contents:
+  d:
+    f.txt:
+`
+      const publishFrench = (text: string) =>
+        emitTypst(parseComposition(french, () => treeCorpus(new Map([['d', new Map([['f.txt', text]])]]))).root, '')
+      const statistics = (text: string) => find(embedded(publishFrench(text)) as ViewNode, 'd').derived?.statistics
+      assert.deepEqual(statistics('\n'.repeat(2416)), {
+        files: '1 fichier',
+        lines: '2\u202f416 lignes',
+        size: '2,36 KiB',
+      })
+      assert.deepEqual(statistics(''), { files: '1 fichier', lines: '0 ligne', size: '0 B' })
+      const program = publishFrench('')
+      const binding = /^#let majas-messages = json\(bytes\("(.*)"\)\)$/m.exec(program)?.[1]
+      assert.deepEqual(JSON.parse(binding!.replace(/\\(.)/g, '$1')), {
+        fileIndex: 'Index des fichiers',
+        emptyFile: 'Fichier vide',
+        untitled: 'Sans titre',
+      })
+      assert.equal(program.includes('{count, plural'), false)
     })
 
     it('omits lines and size when some file content is unknown', () => {
@@ -242,7 +273,7 @@ contents:
         },
       }
       const view = embedded(emitTypst(root, '')) as ViewNode
-      assert.deepEqual(find(view, 'tree').derived?.statistics, { files: 1, display: { files: '1' } })
+      assert.deepEqual(find(view, 'tree').derived?.statistics, { files: '1 file' })
     })
 
     it('indexes published files as their sorted directory tree', () => {

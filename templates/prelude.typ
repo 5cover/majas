@@ -10,7 +10,7 @@
 #let majas-source(node) = node.at("metadata", default: (:)).at("source", default: none)
 
 // The display title, or a neutral label for an untitled node.
-#let majas-title(node) = node.at("title", default: "Untitled")
+#let majas-title(node) = node.at("title", default: majas-messages.untitled)
 
 // A presentation preference of the node, or the fallback when unspecified.
 #let majas-preference(node, key, fallback) = majas-metadata(node, "presentation").at(key, default: fallback)
@@ -27,16 +27,12 @@
 // Values majas derived from the tree: optional occurrence, statistics and fileIndex.
 #let majas-derived(node) = node.at("derived", default: (:))
 
-// The statistics of a level with children, such as "18 files, 2,416 lines and 78.4 KiB" separated by middle dots, or
-// none when not requested. Lines and size are omitted when some file content is unknown.
+// The statistics of a level with children, such as "18 files", "2,416 lines" and "78.4 KiB" separated by middle
+// dots, or none when not requested. Lines and size are omitted when some file content is unknown.
 #let majas-statistics(node) = {
   let statistics = majas-derived(node).at("statistics", default: none)
   if statistics == none { return none }
-  let shown = statistics.display
-  let parts = (shown.files + if statistics.files == 1 { " file" } else { " files" },)
-  if "lines" in shown { parts.push(shown.lines + if statistics.lines == 1 { " line" } else { " lines" }) }
-  if "size" in shown { parts.push(shown.size) }
-  parts.join([ #sym.dot.c ])
+  ("files", "lines", "size").filter(key => key in statistics).map(key => statistics.at(key)).join([ #sym.dot.c ])
 }
 
 // The index of published files as their directory tree, with links to the page of every occurrence, or none when not

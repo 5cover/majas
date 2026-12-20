@@ -48,7 +48,7 @@
   body
   let files = majas-file-index(node)
   if files != none {
-    heading(numbering: none)[File index]
+    heading(numbering: none, majas-messages.fileIndex)
     files
   }
 }
@@ -89,5 +89,5 @@
 
 #let render-empty-file(node, depth) = {
   _book-path(node)
-  block(text(size: 8.5pt, fill: luma(130), emph[Empty file]))
+  block(text(size: 8.5pt, fill: luma(130), emph(majas-messages.emptyFile)))
 }

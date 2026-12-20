@@ -208,7 +208,7 @@ describe('compiled Typst publications', { skip: !typstAvailable && 'typst is not
     })
 
   it('uses a complete custom preamble that no longer exists on disk', () => {
-    const preamble = builtinPreamble('default').replace('emph[Empty file]', 'emph[Nothing here]')
+    const preamble = builtinPreamble('default').replace('emph(majas-messages.emptyFile)', 'emph[Nothing here]')
     const root: Node = { children: { ordered: true, items: [file('empty.txt', '')] } }
     const path = write('custom.typ', emitTypst(root, preamble))
     const result = compile(path)

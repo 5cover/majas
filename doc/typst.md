@@ -13,8 +13,8 @@ Any IR tree can be published, including Markdown input, filesystem inventories a
 
 The Typst program is a template over a view model that majas prepares, much as a view template renders a model prepared by the application.
 
-- TypeScript prepares the view model. It walks the IR once, while emitting, and performs every computation on domain data: interpreting metadata, counting, measuring, sorting, formatting numbers and sizes, building indexes. Results are embedded as data in the `derived` key of the data view, computed with the libraries of the JavaScript ecosystem, type-checked, and covered by ordinary unit tests.
-- Typst expresses the document from that model. Templates may use control flow (conditionals, loops over prepared collections, dispatch on what a node is), arrange and style elements, choose wording, and resolve what exists only in the typeset document, such as page numbers, links and context. They do not compute domain values; if a template needs one, majas derives it.
+- TypeScript prepares the view model. It walks the IR once, while emitting, and performs every computation on domain data: interpreting metadata, counting, measuring, sorting, building indexes, and producing localized copy: numbers, sizes, plural forms and translated messages. Results are embedded as data in the `derived` key of the data view and in data bindings, computed with the libraries of the JavaScript ecosystem, type-checked, and covered by ordinary unit tests.
+- Typst expresses the document from that model. Templates may use control flow (conditionals, loops over prepared collections, dispatch on what a node is), arrange, separate and style elements, and resolve what exists only in the typeset document, such as page numbers, links and context. They do not compute domain values or write copy of their own; if a template needs either, majas derives it.
 - The alternative, generating fully expanded ("inert") Typst from TypeScript, would move the expression of the document into string-generation code, with its loops, structure and escaping to get right and test, and would leave preambles nothing to customize. Instead, the generated program is fixed text (helpers, preamble, traversal) followed by data bindings, and preambles remain ordinary templates.
 
 New publication features follow the same split: compute in TypeScript, embed as data, express in a helper or preamble.
@@ -32,7 +32,7 @@ The program is written for Typst 0.15 and was tested with Typst 0.15.1. It uses 
 | File with content                     | A source listing, or literal text with `content.format: text`. Whitespace-only text is content.                     |
 | File with empty content               | The heading and an explicit empty-file indication.                                                                  |
 | File without content (tree inventory) | The heading alone. It is never shown as empty.                                                                      |
-| Node without source metadata          | Its content as literal text, before its children. An untitled level is labeled `Untitled`.                          |
+| Node without source metadata          | Its content as literal text, before its children. An untitled level is labeled `Untitled`, or its translation.      |
 
 Text is data. Titles, paths, source text and metadata are embedded as JSON in a Typst string literal and decoded by Typst, so a file containing `#import`, `= heading`, a raw fence, a comment or quotes prints literally. Listings keep indentation and tabs; one final line ending is not displayed as an empty line, and the embedded data keeps the text exactly. Line numbers are logical: a wrapped continuation stays beside its source line.
 
@@ -74,16 +74,16 @@ The traversal renders a node's own body (one of the last three functions, or not
 
 ### Data view
 
-Every node is a dictionary with optional `title`, `content`, `metadata`, `derived` and `children` keys; `children: (ordered: bool, items: array)` is present only for nodes with children. An absent key stays absent. `metadata` is the node's JSON data, including unknown namespaces, without what only majas uses: the `inventory` record, and `content.language`, which is resolved into `derived.language`. A metadata object emptied by these removals is omitted; an empty one in the IR is kept. The same view is used at every depth.
+Every node is a dictionary with optional `title`, `content`, `metadata`, `derived` and `children` keys; `children: (ordered: bool, items: array)` is present only for nodes with children. An absent key stays absent. `metadata` is the node's JSON data, including unknown namespaces, without what only majas uses: the `inventory` record, `content.language`, which is resolved into `derived.language`, and `document.messages`, embedded formatted in `majas-messages`. A metadata object emptied by these removals is omitted; an empty one in the IR is kept. The same view is used at every depth.
 
 `derived` holds what majas computed from the tree, when requested:
 
-| Key          | Node                                                | Value                                                                                                                                     |
-| ------------ | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `language`   | File                                                | The highlighting language: `content.language`, or the extension of the source file name when it has one.                                  |
-| `occurrence` | File, with a file index                             | Number of the occurrence in reading order, from 0.                                                                                        |
-| `statistics` | Level with children, with `presentation.statistics` | `files`, and `lines` when every content is known, with `display` strings `files`, `lines` and `size` formatted for the document language. |
-| `fileIndex`  | Root, with `navigation.fileIndex`                   | Entries in tree order: `name`, `kind` (`file` or `directory`), `depth` from 0, and `occurrences` for files.                               |
+| Key          | Node                                                | Value                                                                                                                          |
+| ------------ | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `language`   | File                                                | The highlighting language: `content.language`, or the extension of the source file name when it has one.                       |
+| `occurrence` | File, with a file index                             | Number of the occurrence in reading order, from 0.                                                                             |
+| `statistics` | Level with children, with `presentation.statistics` | Localized text: `files`, and `lines` and `size` when every content is known, such as `18 files`, `2,416 lines` and `78.4 KiB`. |
+| `fileIndex`  | Root, with `navigation.fileIndex`                   | Entries in tree order: `name`, `kind` (`file` or `directory`), `depth` from 0, and `occurrences` for files.                    |
 
 Derived values are embedded only when the document requests them, except `language`, which every listing uses, so templates decide from their presence. Omitting values nobody requested keeps the generated document small.
 
@@ -103,6 +103,7 @@ The program defines these functions before the preamble; preambles may use them.
 | `majas-listing-text(node)`                       | The content without its final line ending.                                                                                                                                                                                       |
 | `majas-document(node)`, `majas-navigation(node)` | The root's `document` and `navigation` namespaces.                                                                                                                                                                               |
 | `majas-text-language`                            | A dictionary of `text` arguments (`lang`, `region`) for the root's `document.language`, parsed by majas with `Intl.Locale`; empty when there is no language or Typst cannot use it. Use it as `set text(..majas-text-language)`. |
+| `majas-messages`                                 | A dictionary of the text majas adds, formatted for the document language: `fileIndex`, `emptyFile` and `untitled`.                                                                                                               |
 | `majas-children(node)`                           | The children of the node in order, empty for a leaf.                                                                                                                                                                             |
 | `majas-derived(node)`                            | The node's `derived` values, or an empty dictionary.                                                                                                                                                                             |
 | `majas-statistics(node)`                         | The statistics of the node as content, its parts separated by middle dots, or `none` when not requested.                                                                                                                         |

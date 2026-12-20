@@ -221,6 +221,25 @@ describe('composition input', () => {
     for (const [yaml, message] of cases) assert.match(diagnostics(() => resolve(yaml)).join('\n'), message, yaml)
   })
 
+  it('validates translated messages against the language, with their positions', () => {
+    const yaml = (messages: string) => `language: fr\nmessages:\n${messages}contents: {}\n`
+    assert.deepEqual(
+      diagnostics(() => resolve(yaml("  files: '{count, plural, one {# fichier}}'\n"))),
+      ["book.yaml:3:10: message 'files' cannot be formatted: MISSING_OTHER_CLAUSE"]
+    )
+    assert.match(
+      diagnostics(() => resolve(yaml("  emptyFile: 'Fichier {count, plural, one {vide} other {vides}}'\n")))[0],
+      /^book\.yaml:3:14: message 'emptyFile' cannot be formatted: .*"count" was not provided/
+    )
+    assert.deepEqual(
+      diagnostics(() => resolve(yaml('  heading: Titre\n'))),
+      ['book.yaml:3:3: messages.heading is not a recognized field']
+    )
+    assert.deepEqual(resolve(yaml('  fileIndex: Index des fichiers\n')).metadata, {
+      document: { language: 'fr', messages: { fileIndex: 'Index des fichiers' } },
+    })
+  })
+
   it('rejects an invalid language tag with its position', () => {
     assert.deepEqual(
       diagnostics(() => resolve('language: en_US\ncontents: {}\n')),

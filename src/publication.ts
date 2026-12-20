@@ -2,6 +2,7 @@ import { Ajv } from 'ajv'
 import pointer from 'json-pointer'
 import type IRNode from './core/IRNode.js'
 import { describeNode } from './core/IRNode.js'
+import { DefaultMessages, type MessageOverrides } from './messages.js'
 
 /** Provenance of a node backed by the corpus: a normalized path from the corpus root. */
 export interface SourceRecord {
@@ -30,6 +31,8 @@ export interface DocumentFacts {
   date?: string
   description?: string
   language?: string
+  /** Translations of the text majas adds, as ICU MessageFormat strings. */
+  messages?: MessageOverrides
 }
 
 export interface Navigation {
@@ -101,6 +104,11 @@ export const PublicationMetadataSchema = {
         date: { type: 'string' },
         description: { type: 'string' },
         language: { type: 'string', minLength: 1 },
+        messages: {
+          type: 'object',
+          additionalProperties: false,
+          properties: Object.fromEntries(Object.keys(DefaultMessages).map(id => [id, { type: 'string' }])),
+        },
       },
     },
     navigation: {

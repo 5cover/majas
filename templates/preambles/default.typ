@@ -31,7 +31,7 @@
   body
   let files = majas-file-index(node)
   if files != none {
-    heading(numbering: none)[File index]
+    heading(numbering: none, majas-messages.fileIndex)
     files
   }
 }
@@ -54,4 +54,4 @@
 
 #let render-text(node, depth) = raw(node.content, block: true)
 
-#let render-empty-file(node, depth) = text(fill: luma(120), emph[Empty file])
+#let render-empty-file(node, depth) = text(fill: luma(120), emph(majas-messages.emptyFile))

@@ -64,6 +64,7 @@ contents:
   Compositions:
     '': { path: null }
     src/publication.ts:
+    src/messages.ts:
     schemas/composition.schema.json:
     src/formats/Composition.ts:
     test/formats/Composition.test.ts:

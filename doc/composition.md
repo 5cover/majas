@@ -23,12 +23,39 @@ The machine-readable schema is [`schemas/composition.schema.json`](../schemas/co
 | `authors`            | Ordered list of author names.                                                                                                                                                            |
 | `date`               | Literal date string. No date is generated.                                                                                                                                               |
 | `description`        | Description of the publication.                                                                                                                                                          |
-| `language`           | Natural-language tag, such as `en` or `fr-CA`.                                                                                                                                           |
+| `language`           | Natural-language tag, such as `en` or `fr-CA`. Selects the plural rules and number formats of the text majas adds.                                                                       |
+| `messages`           | Translations of the text majas adds, see [Localization](#localization).                                                                                                                  |
 | `style`              | Validation policy, see below.                                                                                                                                                            |
 | `include`, `exclude` | Discovery patterns. They define the files an exhaustive edition must reference.                                                                                                          |
 | `git`                | `auto` (default) filters discovery with Git ignore rules when a repository governs the root; `off` does not.                                                                             |
 | `presentation`       | Preferences inherited by every level.                                                                                                                                                    |
 | `navigation`         | `toc` (boolean), `tocDepth` (positive integer, the first level being 1) and `fileIndex` (boolean, default false).                                                                        |
+
+## Localization
+
+majas adds a little text to publications: chapter statistics, the title of the file index, the empty-file indication and the label of untitled levels. It is English unless the composition translates it under `messages`, as [ICU MessageFormat](https://unicode-org.github.io/icu/userguide/format_parse/messages/) strings. Plural forms and numbers follow the rules of `language` from the Unicode CLDR data built into Node.js, so a translation only names its words; no language needs support in majas itself.
+
+```yaml
+language: fr
+messages:
+  files: '{count, plural, one {# fichier} other {# fichiers}}'
+  lines: '{count, plural, one {# ligne} other {# lignes}}'
+  fileIndex: Index des fichiers
+  emptyFile: Fichier vide
+  untitled: Sans titre
+```
+
+With these messages, a chapter shows 1 fichier &middot; 2 416 lignes &middot; 78,4 KiB, and 0 ligne for an empty file, as French uses the singular for zero.
+
+| Message     | Argument | Default                                         |
+| ----------- | -------- | ----------------------------------------------- |
+| `files`     | `count`  | `{count, plural, one {# file} other {# files}}` |
+| `lines`     | `count`  | `{count, plural, one {# line} other {# lines}}` |
+| `fileIndex` |          | `File index`                                    |
+| `emptyFile` |          | `Empty file`                                    |
+| `untitled`  |          | `Untitled`                                      |
+
+Each message is checked when the composition is read: invalid syntax, a missing `other` form or an argument the message does not receive is reported with its position. Absent messages keep their English default. Typst translates its own terms, such as the title of the table of contents, from `language`.
 
 ## Levels
 

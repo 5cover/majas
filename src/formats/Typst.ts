@@ -5,6 +5,10 @@ import { findPublicationError, type PublicationMetadata } from '../publication.j
 import { template } from '../templates.js'
 import { compareCodePoints } from '../util/string.js'
 import prettyBytes from 'pretty-bytes'
+import { findMessageError, Messages, type MessageId } from '../messages.js'
+
+/** Messages without arguments, embedded formatted for templates. */
+const staticMessages = ['fileIndex', 'emptyFile', 'untitled'] as const satisfies MessageId[]
 import { posix } from 'path'
 
 export const BuiltinPreambles = ['default', 'book'] as const
@@ -22,11 +26,11 @@ interface IndexEntry {
   occurrences?: number[]
 }
 
-/** Totals of a subtree. Formatted values follow the document language; lines and size are absent when unknown. */
+/** Totals of a subtree as text in the document language; lines and size are absent when unknown. */
 interface Statistics {
-  files: number
-  lines?: number
-  display: { files: string; lines?: string; size?: string }
+  files: string
+  lines?: string
+  size?: string
 }
 
 /** Values majas computes from the tree, so the Typst program only lays them out. */
@@ -59,13 +63,19 @@ function countLines(text: string) {
 }
 
 /**
- * The metadata embedded for templates: the node's metadata without what only majas uses, the inventory record and the
- * language hint already resolved into `derived.language`. Metadata emptied by these removals is omitted.
+ * The metadata embedded for templates: the node's metadata without what only majas uses: the inventory record, the
+ * language hint already resolved into `derived.language`, and messages, embedded formatted. Metadata emptied by these removals is omitted.
  */
 function embeddedMetadata(metadata: PublicationMetadata | undefined): object | undefined {
   if (metadata === undefined) return undefined
   const copy = { ...metadata }
   delete copy.inventory
+  if (copy.document?.messages !== undefined) {
+    const document = { ...copy.document }
+    delete document.messages
+    if (Object.keys(document).length) copy.document = document
+    else delete copy.document
+  }
   if (copy.content?.language !== undefined) {
     const content = { ...copy.content }
     delete content.language
@@ -80,8 +90,7 @@ function embeddedMetadata(metadata: PublicationMetadata | undefined): object | u
  * numbered in reading order when the root requests a file index, and levels requesting statistics receive the totals
  * of their subtree, counting every occurrence.
  */
-function view(root: IRNode<PublicationMetadata>, locale: string): View {
-  const numbers = new Intl.NumberFormat(locale)
+function view(root: IRNode<PublicationMetadata>, locale: string, messages: Messages): View {
   const indexed = root.metadata?.navigation?.fileIndex === true
   const occurrences: { path: string; id: number }[] = []
   const walk = (node: IRNode<PublicationMetadata>): [View, Totals] => {
@@ -115,15 +124,11 @@ function view(root: IRNode<PublicationMetadata>, locale: string): View {
     })
     if (node !== root && items.length && node.metadata?.presentation?.statistics === true)
       derived.statistics = {
-        files: totals.files,
-        ...(totals.complete && { lines: totals.lines }),
-        display: {
-          files: numbers.format(totals.files),
-          ...(totals.complete && {
-            lines: numbers.format(totals.lines),
-            size: prettyBytes(totals.bytes, { binary: true, locale }),
-          }),
-        },
+        files: messages.format('files', totals.files),
+        ...(totals.complete && {
+          lines: messages.format('lines', totals.lines),
+          size: prettyBytes(totals.bytes, { binary: true, locale }),
+        }),
       }
     if (node === root && indexed) derived.fileIndex = fileIndex(occurrences)
     const metadata = embeddedMetadata(node.metadata)
@@ -189,25 +194,41 @@ export function emitTypst(root: IRNode<object>, preamble: string): string {
   if (invalid) throw new DiagnosticError([`cannot emit Typst: ${invalid}`])
   const publication = root as IRNode<PublicationMetadata>
   const locale = documentLocale(publication)
-  const json = JSON.stringify(view(publication, locale?.baseName ?? 'en'), (key, value: unknown) => {
-    if (/\p{Surrogate}/u.test(key) || (typeof value === 'string' && /\p{Surrogate}/u.test(value)))
-      throw new DiagnosticError(['cannot emit Typst: the document contains a lone surrogate, which is not valid text'])
-    return value
-  })
+  const localeName = locale?.baseName ?? 'en'
+  const overrides = publication.metadata?.document?.messages ?? {}
+  for (const [id, message] of Object.entries(overrides)) {
+    const error = findMessageError(id as MessageId, message, localeName)
+    if (error) throw new DiagnosticError([`cannot emit Typst: message '${id}' cannot be formatted: ${error}`])
+  }
+  const messages = new Messages(localeName, overrides)
+  const data = (value: unknown) =>
+    `json(bytes(${typstString(
+      JSON.stringify(value, (key, value: unknown) => {
+        if (/\p{Surrogate}/u.test(key) || (typeof value === 'string' && /\p{Surrogate}/u.test(value)))
+          throw new DiagnosticError([
+            'cannot emit Typst: the document contains a lone surrogate, which is not valid text',
+          ])
+        return value
+      })
+    )}))`
+  const document = data(view(publication, localeName, messages))
   return [
     '// Generated by majas. A standalone Typst program, written for Typst 0.15.',
     '',
-    '// ---- majas helpers ----',
-    template('prelude.typ'),
+    '// ---- majas data ----',
     '// `text` arguments for the document language.',
     `#let majas-text-language = ${textLanguage(locale)}`,
+    '// Text majas adds to the publication, in the document language.',
+    `#let majas-messages = ${data(Object.fromEntries(staticMessages.map(id => [id, messages.format(id)])))}`,
     '',
+    '// ---- majas helpers ----',
+    template('prelude.typ'),
     '// ---- preamble ----',
     preamble.endsWith('\n') ? preamble : preamble + '\n',
     '// ---- majas traversal ----',
     template('traversal.typ'),
     '// ---- document ----',
-    `#let _majas-document = json(bytes(${typstString(json)}))`,
+    `#let _majas-document = ${document}`,
     '#_majas-publish(_majas-document)',
     '',
   ].join('\n')

@@ -23,6 +23,18 @@
     "date": { "description": "Literal date supplied by the editor.", "type": "string" },
     "description": { "type": "string" },
     "language": { "description": "Natural-language tag of the publication.", "type": "string", "minLength": 1 },
+    "messages": {
+      "description": "Translations of the text majas adds to publications, as ICU MessageFormat strings, formatted with the plural rules and numbers of the language. Absent messages are English.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "files": { "description": "Number of files, with a count argument.", "type": "string" },
+        "lines": { "description": "Number of lines, with a count argument.", "type": "string" },
+        "fileIndex": { "description": "Title of the file index.", "type": "string" },
+        "emptyFile": { "description": "Indication of an empty file.", "type": "string" },
+        "untitled": { "description": "Label of an untitled level.", "type": "string" }
+      }
+    },
     "style": {
       "description": "Validation policy of the composition.",
       "type": "object",
