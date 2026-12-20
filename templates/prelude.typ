@@ -66,15 +66,15 @@
 #let majas-navigation(node) = majas-metadata(node, "navigation")
 
 // A block listing with logical line numbers. Wrapped continuations stay beside their source line, indented.
-#let majas-numbered(listing, number-style: it => text(fill: luma(140), it), hanging: 2em) = {
+#let majas-numbered(listing, hanging: 1em) = {
   show raw.where(block: true): it => grid(
     columns: (auto, 1fr),
-    column-gutter: 0.8em,
+    column-gutter: 0.5em,
     row-gutter: par.leading,
     ..it
       .lines
       .map(line => (
-        align(right, number-style(str(line.number))),
+        align(right, str(line.number)),
         par(hanging-indent: hanging, line),
       ))
       .flatten(),
@@ -82,12 +82,3 @@
   listing
 }
 
-// Adds invisible break opportunities inside long runs without spaces, so long source lines wrap instead of
-// overflowing. No character is added to the text.
-#let majas-breakable(body, run: 16) = {
-  show raw.line: it => {
-    show regex("\S{" + str(run) + "}"): part => part + box(width: 0pt)
-    it
-  }
-  body
-}

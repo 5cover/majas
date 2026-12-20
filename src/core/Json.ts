@@ -85,6 +85,6 @@ export function findJsonError(value: unknown, path: string, requireObject = true
   return check(value, path)
 }
 
-export function propertyAccess(key: string) {
+function propertyAccess(key: string) {
   return /^[A-Za-z_$][\w$]*$/.test(key) ? `.${key}` : `[${JSON.stringify(key)}]`
 }

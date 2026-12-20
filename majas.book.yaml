@@ -1,26 +1,33 @@
+# $schema: https://raw.githubusercontent.com/5cover/majas/refs/heads/main/schemas/composition.schema.json
 title: majas
 description: The majas converter, read from its intermediate representation outward. Each test follows the code it constrains.
 style:
   exhaustive: true
   hierarchy: descendants
 include:
-  - 'src/**/*.ts'
-  - 'test/**/*.ts'
+  - '*.md'
+  - 'doc/**/*.md'
+  - '**/*.ts'
   - 'templates/**'
   - 'schemas/*.json'
 presentation:
   lineNumbers: true
-  highlighting: true
 navigation:
   toc: true
   tocDepth: 2
 contents:
   Overview:
-    '': { path: null }
+    '': { path }
     README.md:
     AGENTS.md:
+    majas.book.yaml:
+  Documentation:
+    '': { path }
+    doc/composition.md:
+    doc/metadata.md:
+    doc/typst.md:
   The intermediate representation:
-    '': { path: null }
+    '': { path }
     src/core/IRNode.ts:
     src/core/Json.ts:
     src/core/Document.ts:
@@ -29,7 +36,7 @@ contents:
     test/types/metadata.types.ts:
     test/testing.ts:
   Formats and the command line:
-    '': { path: null }
+    '': { path }
     src/core/Format.ts:
     src/core/Formatter.ts:
     src/core/ParseError.ts:
@@ -41,7 +48,7 @@ contents:
     src/index.ts:
     test/conversion.test.ts:
   Markdown and document layouts:
-    '': { path: null }
+    '': { path }
     src/formats/Markdown.ts:
     test/formats/Markdown.test.ts:
     src/formats/Filesystem.ts:
@@ -53,7 +60,7 @@ contents:
     test/util/string.test.ts:
     src/formats/Nul.ts:
   Corpus and discovery:
-    '': { path: null }
+    '': { path }
     src/corpus.ts:
     src/glob.ts:
     test/glob.test.ts:
@@ -62,7 +69,7 @@ contents:
     src/diskCorpus.ts:
     test/diskCorpus.test.ts:
   Compositions:
-    '': { path: null }
+    '': { path }
     src/publication.ts:
     src/messages.ts:
     schemas/composition.schema.json:
@@ -70,7 +77,7 @@ contents:
     test/formats/Composition.test.ts:
     test/composition.cli.test.ts:
   Typst publication:
-    '': { path: null }
+    '': { path }
     src/formats/Typst.ts:
     src/templates.ts:
     templates/prelude.typ:
@@ -79,3 +86,12 @@ contents:
     templates/preambles/book.typ:
     test/formats/Typst.test.ts:
     test/typst.compile.test.ts:
+  DevOps & Workflows:
+    '': { path }
+    package.json:
+    tsconfig.json:
+    tsconfig.build.json:
+    eslint.config.js:
+    lint-staged.config.js:
+    .husky/pre-commit:
+  LICENSE:

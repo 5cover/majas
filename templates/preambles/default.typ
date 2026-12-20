@@ -54,4 +54,4 @@
 
 #let render-text(node, depth) = raw(node.content, block: true)
 
-#let render-empty-file(node, depth) = text(fill: luma(120), emph(majas-messages.emptyFile))
+#let render-empty-file(node, depth) = emph(majas-messages.emptyFile)

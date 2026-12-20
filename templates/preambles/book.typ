@@ -71,7 +71,7 @@
 #let render-source(node, depth) = {
   _book-path(node)
   let language = if majas-preference(node, "highlighting", true) { majas-language(node) } else { none }
-  let listing = majas-breakable(raw(majas-listing-text(node), block: true, lang: language))
+  let listing = raw(majas-listing-text(node), block: true, lang: language)
   block(
     width: 100%,
     fill: _book-listing-fill,
@@ -84,7 +84,7 @@
 
 #let render-text(node, depth) = {
   _book-path(node)
-  block(width: 100%, inset: (y: 0.3em), majas-breakable(raw(majas-listing-text(node), block: true)))
+  block(width: 100%, inset: (y: 0.3em), raw(majas-listing-text(node), block: true))
 }
 
 #let render-empty-file(node, depth) = {
