@@ -11,12 +11,13 @@ Any IR tree can be published, including Markdown input, filesystem inventories a
 
 ## Division of work
 
-Typst expresses the structure and layout of the document; TypeScript processes the IR.
+The Typst program is a template over a view model that majas prepares, much as a view template renders a model prepared by the application.
 
-- TypeScript walks the tree once, while emitting, and computes every value that can be derived from the IR: counts, sizes, formatted numbers, indexes, ordering. It records them as data in the `derived` key of the data view, with the libraries of the JavaScript ecosystem, type checking and ordinary unit tests. Typst would recompute such values every time the document is evaluated.
-- Typst code only lays out data and resolves what exists only in the typeset document, such as page numbers and links. The generated program is fixed text: the helpers, the preamble and the traversal, followed by bindings of data. majas never generates Typst code that varies with the document.
+- TypeScript prepares the view model. It walks the IR once, while emitting, and performs every computation on domain data: interpreting metadata, counting, measuring, sorting, formatting numbers and sizes, building indexes. Results are embedded as data in the `derived` key of the data view, computed with the libraries of the JavaScript ecosystem, type-checked, and covered by ordinary unit tests.
+- Typst expresses the document from that model. Templates may use control flow (conditionals, loops over prepared collections, dispatch on what a node is), arrange and style elements, choose wording, and resolve what exists only in the typeset document, such as page numbers, links and context. They do not compute domain values; if a template needs one, majas derives it.
+- The alternative, generating fully expanded ("inert") Typst from TypeScript, would move the expression of the document into string-generation code, with its loops, structure and escaping to get right and test, and would leave preambles nothing to customize. Instead, the generated program is fixed text (helpers, preamble, traversal) followed by data bindings, and preambles remain ordinary templates.
 
-New publication features follow the same split: derive in TypeScript, embed as data, lay out in a helper or preamble.
+New publication features follow the same split: compute in TypeScript, embed as data, express in a helper or preamble.
 
 ## Compatibility
 
@@ -35,7 +36,7 @@ The program is written for Typst 0.15 and was tested with Typst 0.15.1. It uses 
 
 Text is data. Titles, paths, source text and metadata are embedded as JSON in a Typst string literal and decoded by Typst, so a file containing `#import`, `= heading`, a raw fence, a comment or quotes prints literally. Listings keep indentation and tabs; one final line ending is not displayed as an empty line, and the embedded data keeps the text exactly. Line numbers are logical: a wrapped continuation stays beside its source line.
 
-Highlighting uses `content.language` when given, otherwise the extension of the file name; Typst shows unknown languages as plain text. `highlighting: false` wins over a language hint.
+Highlighting uses `content.language` when given, otherwise the extension of the file name. The extension is only a guess: Typst matches a language against the names and extensions of the syntaxes it bundles, which are not listed officially, so set `content.language` when the extension is ambiguous, such as `asm` for a `.s` file. Typst shows unknown languages as plain text. `highlighting: false` wins over a language hint.
 
 ### Statistics and file index
 
@@ -79,6 +80,7 @@ Every node is a dictionary with optional `title`, `content`, `metadata` and `der
 
 | Key          | Node                                                | Value                                                                                                                                                 |
 | ------------ | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `language`   | File                                                | The highlighting language: `content.language`, or the extension of the source file name when it has one.                                              |
 | `occurrence` | File, with a file index                             | Number of the occurrence in reading order, from 0.                                                                                                    |
 | `statistics` | Level with children, with `presentation.statistics` | `files`, and `lines` and `bytes` when every content is known, with `display` strings `files`, `lines` and `size` formatted for the document language. |
 | `fileIndex`  | Root, with `navigation.fileIndex`                   | Entries in tree order: `name`, `path`, `kind` (`file` or `directory`), `depth` from 0, and `occurrences` for files.                                   |
@@ -95,7 +97,7 @@ The program defines these functions before the preamble; preambles may use them.
 | `majas-source(node)`                             | The `source` record `(kind, path)`, or `none`.                                                                                                                                                                                   |
 | `majas-title(node)`                              | The title, or `Untitled`.                                                                                                                                                                                                        |
 | `majas-preference(node, key, fallback)`          | A `presentation` preference, or the fallback.                                                                                                                                                                                    |
-| `majas-language(node)`                           | The highlighting language hint, or the source file extension, or `none`.                                                                                                                                                         |
+| `majas-language(node)`                           | The derived highlighting language, or `none`.                                                                                                                                                                                    |
 | `majas-listing-text(node)`                       | The content without its final line ending.                                                                                                                                                                                       |
 | `majas-document(node)`, `majas-navigation(node)` | The root's `document` and `navigation` namespaces.                                                                                                                                                                               |
 | `majas-text-language`                            | A dictionary of `text` arguments (`lang`, `region`) for the root's `document.language`, parsed by majas with `Intl.Locale`; empty when there is no language or Typst cannot use it. Use it as `set text(..majas-text-language)`. |

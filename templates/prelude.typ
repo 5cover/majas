@@ -12,16 +12,8 @@
 // A presentation preference of the node, or the fallback when unspecified.
 #let majas-preference(node, key, fallback) = majas-metadata(node, "presentation").at(key, default: fallback)
 
-// The explicit language hint, else the extension of the source file name, else none.
-#let majas-language(node) = {
-  let hint = majas-metadata(node, "content").at("language", default: none)
-  if hint != none { return hint }
-  let source = majas-source(node)
-  if source == none or source.kind != "file" { return none }
-  let name = source.path.split("/").last()
-  let dot = name.position(".")
-  if dot == none or dot == 0 { none } else { name.split(".").last() }
-}
+// The highlighting language derived by majas: the explicit hint, else the source file extension, else none.
+#let majas-language(node) = node.at("derived", default: (:)).at("language", default: none)
 
 // The node content without its final line ending, so a listing shows no phantom empty line.
 #let majas-listing-text(node) = {

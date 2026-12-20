@@ -5,6 +5,7 @@ import { findPublicationError, type PublicationMetadata } from '../publication.j
 import { template } from '../templates.js'
 import { compareCodePoints } from '../util/string.js'
 import prettyBytes from 'pretty-bytes'
+import { posix } from 'path'
 
 export const BuiltinPreambles = ['default', 'book'] as const
 
@@ -32,6 +33,8 @@ interface Statistics {
 
 /** Values majas computes from the tree, so the Typst program only lays them out. */
 interface Derived {
+  /** The highlighting language: the explicit hint, or the source file extension. */
+  language?: string
   occurrence?: number
   statistics?: Statistics
   fileIndex?: IndexEntry[]
@@ -82,6 +85,10 @@ function view(root: IRNode<PublicationMetadata>, locale: string): View {
         occurrences.push({ path: source.path, id: derived.occurrence })
       }
     }
+    // The extension is only a guess at the language; an explicit hint wins.
+    const extension = source?.kind === 'file' ? posix.extname(source.path).slice(1) : ''
+    const language = node.metadata?.content?.language ?? (extension || undefined)
+    if (language !== undefined) derived.language = language
     const items = node.children?.items ?? []
     const children = items.map(child => {
       const [childView, childTotals] = walk(child)

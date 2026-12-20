@@ -54,6 +54,7 @@ describe('Typst output', () => {
             title: 'a.typ',
             content: hostile,
             metadata: { source: { kind: 'file', path: 'it"s/a.typ' } },
+            derived: { language: 'typ' },
             children: { ordered: true, items: [] },
           },
           {
@@ -226,12 +227,29 @@ contents:
       )
     })
 
-    it('derives nothing unless requested', () => {
-      const program = emitTypst(
-        parseComposition('contents:\n  a.py:\n  d:\n    \u00e9.txt:\n', () => treeCorpus(files())).root,
-        ''
+    it('derives only languages unless statistics or an index are requested', () => {
+      const root = publish('contents:\n  a.py:\n  d:\n    \u00e9.txt:\n')
+      assert.deepEqual(find(root, 'a.py').derived, { language: 'py' })
+      assert.deepEqual(find(root, '\u00e9.txt').derived, { language: 'txt' })
+      assert.equal(find(root, 'd').derived, undefined)
+      assert.equal(root.derived, undefined)
+    })
+
+    it('derives the language from an explicit hint, else the file extension', () => {
+      const tree = new Map([
+        ['boot.s', ''],
+        ['.env', ''],
+        ['Makefile', ''],
+        ['a.tar.gz', ''],
+      ])
+      const root = publish(
+        "contents:\n  boot.s:\n    '': { content: { language: asm } }\n  .env:\n  Makefile:\n  a.tar.gz:\n",
+        tree
       )
-      assert.equal(JSON.stringify(embedded(program)).includes('derived'), false)
+      assert.deepEqual(
+        ['boot.s', '.env', 'Makefile', 'a.tar.gz'].map(title => find(root, title).derived?.language),
+        ['asm', undefined, undefined, 'gz']
+      )
     })
   })
 
