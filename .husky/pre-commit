@@ -1,5 +1,6 @@
 #!/bin/sh
 set -e
+pnpm exec lint-staged
 if [ "$(git symbolic-ref --short HEAD)" = wip ] ; then
     echo "WIP branch: skipping tests."
 else
