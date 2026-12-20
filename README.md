@@ -279,7 +279,7 @@ const program = emitTypst(book, { preamble: builtinPreamble('book') })
 
 ## Changelog
 
-### Unreleased
+### 3.0.0
 
 - Added publishing of a working tree as a book: YAML compositions (`comp`) as input and output, literal and tree filesystem input modes with Git-aware discovery, and standalone Typst output (`typ`) with `default` and `book` preambles. See [Publishing source code as a book](#publishing-source-code-as-a-book).
 - Added optional JSON metadata to IR nodes, typed by a generic parameter and preserved by the IR JSON codec. Metadata that would not serialize faithfully is rejected with its location.
