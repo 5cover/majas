@@ -49,9 +49,13 @@ describe('conversion API', () => {
       assert.equal(split.status, 0, split.stderr)
       assert.equal(readFileSync(join(dir, 'content.md'), 'utf8'), 'Introduction.\n')
       assert.equal(readFileSync(join(dir, 'Alpha', 'content.md'), 'utf8'), '# Alpha\n\nFirst.\n')
-      const merge = spawnSync(process.execPath, ['--import', 'tsx', 'src/cli.ts', '-4', 'fs', '-2', 'md', dir], {
-        encoding: 'utf8',
-      })
+      const merge = spawnSync(
+        process.execPath,
+        ['--import', 'tsx', 'src/cli.ts', '-4', 'fs', '--in-document', '--in-content', '-2', 'md', dir],
+        {
+          encoding: 'utf8',
+        }
+      )
       assert.equal(merge.status, 0, merge.stderr)
       assert.equal(merge.stdout, source + '\n')
       const ast = (input: string) =>
@@ -99,12 +103,14 @@ describe('conversion API', () => {
           'src/cli.ts',
           '-4',
           'fs',
+          '--in-document',
+          '--in-content',
           '-2',
           'md',
           dir,
           '--in-order',
           'nums',
-          '--in-content',
+          '--in-content-file',
           'root.md',
           '--in-header',
           'PREFIX{n}',
@@ -127,14 +133,18 @@ describe('conversion API', () => {
         encoding: 'utf8',
       })
       assert.equal(split.status, 0, split.stderr)
-      const defaultMerge = spawnSync(process.execPath, ['--import', 'tsx', 'src/cli.ts', '-4', 'fs', '-2', 'md', dir], {
-        encoding: 'utf8',
-      })
+      const defaultMerge = spawnSync(
+        process.execPath,
+        ['--import', 'tsx', 'src/cli.ts', '-4', 'fs', '--in-document', '--in-content', '-2', 'md', dir],
+        {
+          encoding: 'utf8',
+        }
+      )
       assert.equal(defaultMerge.status, 0, defaultMerge.stderr)
       assert.equal(defaultMerge.stdout, source + '\n')
       const merge = spawnSync(
         process.execPath,
-        ['--import', 'tsx', 'src/cli.ts', '-4', 'fs', '-2', 'md', dir, '-inewline'],
+        ['--import', 'tsx', 'src/cli.ts', '-4', 'fs', '--in-document', '--in-content', '-2', 'md', dir, '-inewline'],
         { encoding: 'utf8' }
       )
       assert.equal(merge.status, 0, merge.stderr)
@@ -243,7 +253,20 @@ describe('conversion API', () => {
       assert.equal(readFileSync(join(dir, 'A.md'), 'utf8'), '# A\n\nbody')
       const merge = spawnSync(
         process.execPath,
-        ['--import', 'tsx', 'src/cli.ts', '-4', 'fs', '-2', 'md', dir, '-inewline', '-n'],
+        [
+          '--import',
+          'tsx',
+          'src/cli.ts',
+          '-4',
+          'fs',
+          '--in-document',
+          '--in-content',
+          '-2',
+          'md',
+          dir,
+          '-inewline',
+          '-n',
+        ],
         { encoding: 'utf8' }
       )
       assert.equal(merge.status, 0, merge.stderr)

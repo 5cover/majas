@@ -5,6 +5,7 @@ import fs from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { CorpusResolver } from '../src/corpus.js'
+import type IRNode from '../src/core/IRNode.js'
 import { discover } from '../src/discovery.js'
 import { openDiskCorpus } from '../src/diskCorpus.js'
 
@@ -159,7 +160,7 @@ describe('filesystem inventory CLI', () => {
     )
 
   it('records the input root relative to the working directory', () => {
-    const result = cli(base, 'repo/sub', '-4', 'fs', '--in-mode', 'tree', '-2', 'ir')
+    const result = cli(base, 'repo/sub', '-4', 'fs', '-2', 'ir')
     assert.equal(result.status, 0, result.stderr)
     assert.deepEqual(JSON.parse(result.stdout), {
       metadata: { inventory: { root: 'repo/sub', git: 'auto' } },
@@ -170,34 +171,59 @@ describe('filesystem inventory CLI', () => {
     })
   })
 
+  it('interprets the document layout independently of reading file contents', () => {
+    const root = join(base, 'layout')
+    write(join(root, 'content.md'), 'Intro\r\n')
+    write(join(root, '01 Setup.md'), '# Setup\n')
+
+    for (const [flags, titles, contents, body] of [
+      [[], ['01 Setup.md', 'content.md'], [undefined, undefined], undefined],
+      [['--in-content'], ['01 Setup.md', 'content.md'], ['# Setup\n', 'Intro\r\n'], undefined],
+      [['--in-document', '--in-order', 'nums'], ['Setup'], [undefined], undefined],
+      [['--in-document', '--in-content', '--in-order', 'nums'], ['Setup'], ['# Setup\n'], 'Intro\r\n'],
+    ] as const) {
+      const result = cli(base, 'layout', '-4', 'fs', ...flags, '-2', 'ir')
+      assert.equal(result.status, 0, result.stderr)
+      const ir = JSON.parse(result.stdout) as IRNode
+      assert.equal(ir.content, body)
+      assert.deepEqual(
+        ir.children?.items.map(node => node.title),
+        titles
+      )
+      assert.deepEqual(
+        ir.children?.items.map(node => node.content),
+        contents
+      )
+    }
+
+    fs.symlinkSync('missing', join(root, '02 Missing.md'))
+    const result = cli(base, 'layout', '-4', 'fs', '--in-document', '--in-order', 'nums', '-2', 'ir')
+    assert.equal(result.status, 0, result.stderr)
+    assert.match(result.stdout, /"title":"Missing"/)
+  })
+
   it('warns for a destination that would join its own input', () => {
-    const result = cli(repo, '.', '-4', 'fs', '--in-mode', 'tree', '-2', 'ir', '-o', 'inventory.json')
+    const result = cli(repo, '.', '-4', 'fs', '-2', 'ir', '-o', 'inventory.json')
     assert.equal(result.status, 0)
     assert.match(result.stderr, /output 'inventory\.json' would become part of the input/)
     assert.equal(result.stdout, '')
     assert.equal(fs.existsSync(join(repo, 'inventory.json')), true)
-    const ignored = cli(repo, '.', '-4', 'fs', '--in-mode', 'tree', '-2', 'ir', '-o', 'inventory.log')
+    const ignored = cli(repo, '.', '-4', 'fs', '-2', 'ir', '-o', 'inventory.log')
     assert.equal(ignored.stderr, '')
     assert.equal(ignored.status, 0, ignored.stderr)
-    const filtered = cli(
-      repo,
-      '.',
-      '-4',
-      'fs',
-      '--in-mode',
-      'tree',
-      '--in-include',
-      '**/*.py',
-      '-2',
-      'ir',
-      '-o',
-      'x.json'
-    )
+    const filtered = cli(repo, '.', '-4', 'fs', '--in-include', '**/*.py', '-2', 'ir', '-o', 'x.json')
     assert.equal(filtered.status, 0, filtered.stderr)
   })
 
-  it('rejects options that do not apply to the selected mode', () => {
-    assert.match(cli(repo, '.', '-4', 'fs', '--in-mode', 'tree', '--in-order', 'nums', '-2', 'ir').stderr, /--in-order/)
-    assert.match(cli(repo, '.', '-4', 'fs', '--in-include', '*', '-2', 'ir').stderr, /only applies to discovery/)
+  it('rejects options that do not apply to the selected layout and explains the removed mode flag', () => {
+    assert.match(
+      cli(repo, '.', '-4', 'fs', '--in-order', 'nums', '-2', 'ir').stderr,
+      /--in-order requires --in-document/
+    )
+    assert.match(
+      cli(repo, '.', '-4', 'fs', '--in-document', '--in-include', '*', '-2', 'ir').stderr,
+      /only applies to discovery/
+    )
+    assert.match(cli(repo, '.', '-4', 'fs', '--in-mode', 'tree', '-2', 'ir').stderr, /--in-mode was removed/)
   })
 })

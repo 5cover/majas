@@ -1,6 +1,6 @@
 # Compositions
 
-A composition is a portable recipe that selects and orders files of a working tree for publication. Reading it with `-4 comp` resolves it against the files below its root and produces an ordered IR tree carrying the actual text. Writing `-2 comp` describes a filesystem inventory, produced by `-4 fs --in-mode tree` or `literal`, as an editable composition.
+A composition is a portable recipe that selects and orders files of a working tree for publication. Reading it with `-4 comp` resolves it against the files below its root and produces an ordered IR tree carrying the actual text. Writing `-2 comp` describes a filesystem inventory, produced by `-4 fs` without `--in-document`, as an editable composition. There is no need to read file contents to produce the recipe.
 
 The machine-readable schema is [`schemas/composition.schema.json`](../schemas/composition.schema.json), with [valid and invalid examples](../schemas/examples). The schema cannot check ordering, path containment, filesystem kinds or coverage; majas checks those when resolving.
 
@@ -103,7 +103,7 @@ Rules:
 
 The hierarchy test applies to normalized paths, so a redundant expression is harmless when the resulting relationship is allowed.
 
-With `exhaustive: true`, majas discovers eligible files exactly like `-4 fs --in-mode tree` with the same `include`, `exclude` and `git` settings, and lists every unreferenced one in stable order. A referenced file need not be eligible; it must still exist, be readable and be contained. New files never change the edition: majas reports them and the editor decides where they belong.
+With `exhaustive: true`, majas discovers eligible files exactly like `-4 fs` without `--in-document` with the same `include`, `exclude` and `git` settings, and lists every unreferenced one in stable order. A referenced file need not be eligible; it must still exist, be readable and be contained. New files never change the edition: majas reports them and the editor decides where they belong.
 
 ## Resolution
 

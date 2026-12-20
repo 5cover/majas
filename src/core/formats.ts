@@ -164,11 +164,14 @@ const discoveryOptions = Object.keys(fsDiscoveryOptions)
 
 const fsInputOptions = {
   ...optionSchemas.fs,
-  mode: {
-    enum: ['document', 'literal', 'tree'],
-    description:
-      'Read a document layout, individual files with their text (literal), or file and directory paths without reading files (tree).',
-    default: 'document',
+  'content-file': optionSchemas.fs.content,
+  content: {
+    type: 'boolean',
+    description: 'Read file contents. By default only paths are read.',
+  },
+  document: {
+    type: 'boolean',
+    description: 'Interpret the Majas document layout instead of discovering a working tree.',
   },
   ...fsDiscoveryOptions,
 } as const satisfies OptionsSchema
@@ -265,33 +268,36 @@ const formats = [
     aliases: ['fs'],
     fileExtensions: [],
     input: {
-      accepts:
-        'a filesystem path, read as a document layout by default, or as individual files (mode literal) or their paths alone (mode tree)',
+      accepts: 'a filesystem path; by default discovers paths without reading file contents',
       options: fsInputOptions,
-      create({ mode, ...options }) {
+      create({ document, content, ...options }) {
         const supplied = Object.keys(options)
-        if (mode === 'literal' || mode === 'tree') {
+        if (options.mode !== undefined)
+          throw new DiagnosticError([
+            '--in-mode was removed: use --in-document --in-content for document, --in-content for literal, or neither flag for tree',
+          ])
+        const input = parseOptions({ document, content, ...options }, fsInputOptions)
+        if (!document) {
           const incompatible = supplied.filter(key => !discoveryOptions.includes(key))
           if (incompatible.length)
-            throw new DiagnosticError([
-              `filesystem ${mode} mode does not interpret documents; it cannot be combined with ${incompatible.map(k => `--in-${k}`).join(', ')}`,
-            ])
-          return inventoryPipeline(mode, parseOptions(options, fsDiscoveryOptions))
+            throw new DiagnosticError([`${incompatible.map(k => `--in-${k}`).join(', ')} requires --in-document`])
+          return inventoryPipeline(content ? 'literal' : 'tree', input)
         }
-        if (mode !== undefined && mode !== 'document') parseOptions({ mode }, fsInputOptions)
         const discovery = supplied.filter(key => discoveryOptions.includes(key))
         if (discovery.length)
           throw new DiagnosticError([
-            `${discovery.map(k => `--in-${k}`).join(', ')} only applies to discovery; use --in-mode literal or --in-mode tree`,
+            `${discovery.map(k => `--in-${k}`).join(', ')} only applies to discovery; omit --in-document`,
           ])
-        const fsFormatter = new Filesystem.default(filesystemFormat(), filesystemOptions(options))
-        const encoding = parseOptions(options, optionSchemas.fs).encoding
+        const { 'content-file': contentFile, ...layoutOptions } = options
+        const fsOptions = { ...layoutOptions, ...(contentFile !== undefined && { content: contentFile }) }
+        const fsFormatter = new Filesystem.default(filesystemFormat(), filesystemOptions(fsOptions))
+        const encoding = parseOptions(fsOptions, optionSchemas.fs).encoding
         return {
           async parse(input) {
             const title = decodeRawInput(input, encoding, (_, input) => input)
             return fsFormatter.parse({
               title,
-              children: fstree.read(title, encoding),
+              children: fstree.read(title, content ? encoding : undefined),
             })
           },
         }
@@ -358,7 +364,7 @@ const formats = [
       },
     },
     output: {
-      emits: 'a YAML composition describing a filesystem inventory (from -4 fs --in-mode tree or literal)',
+      emits: 'a YAML composition describing a filesystem inventory (from -4 fs without --in-document)',
       options: {},
       create(options) {
         parseOptions(options, {})

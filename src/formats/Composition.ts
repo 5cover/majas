@@ -190,7 +190,7 @@ export function emitComposition(root: IRNode<object>): string {
   if (!inventory)
     throw new DiagnosticError([
       'cannot emit a composition: the input has no portable inventory root',
-      '  Read a directory with -4 fs --in-mode tree or literal, from a working directory that reaches it by a relative path.',
+      '  Read a directory with -4 fs without --in-document, from a working directory that reaches it by a relative path.',
     ])
   const document = new YamlDocument(null, { version: '1.2', schema: 'core' })
   const pair = (key: string, value: unknown) =>

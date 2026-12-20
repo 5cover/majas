@@ -34,8 +34,6 @@ describe('composition CLI', () => {
       '.',
       '-4',
       'fs',
-      '--in-mode',
-      'tree',
       '--in-include',
       '**/*.py',
       '--in-exclude',
@@ -53,7 +51,7 @@ describe('composition CLI', () => {
   })
 
   it('warns for a skeleton destination inside its own selection', () => {
-    const result = cli(checkout, ['.', '-4', 'fs', '--in-mode', 'tree', '-2', 'comp', '-o', 'book2.yaml'])
+    const result = cli(checkout, ['.', '-4', 'fs', '-2', 'comp', '-o', 'book2.yaml'])
     assert.equal(result.status, 0)
     assert.match(result.stderr, /would become part of the input/)
     assert.equal(fs.existsSync(join(checkout, 'book2.yaml')), true)

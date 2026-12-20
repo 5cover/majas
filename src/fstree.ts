@@ -2,7 +2,7 @@ import fs from 'fs-extra'
 import p from 'path'
 import { ensureTrailingNewline } from './util/string.js'
 
-export type FSTree = string | Map<string, FSTree>
+export type FSTree<File = string> = File | Map<string, FSTree<File>>
 
 export function write(tree: FSTree, path: string, trailingNewline = false) {
   if (typeof tree === 'string') {
@@ -15,13 +15,13 @@ export function write(tree: FSTree, path: string, trailingNewline = false) {
   }
 }
 
-export function read(item: string | fs.Dirent<string>, encoding: BufferEncoding): FSTree {
+export function read(item: string | fs.Dirent<string>, encoding?: BufferEncoding): FSTree<string | undefined> {
   const [path, stat] =
     typeof item === 'string' ? [item, fs.statSync(item)] : [p.resolve(item.parentPath, item.name), item]
   if (!stat.isDirectory()) {
-    return fs.readFileSync(path, encoding)
+    return encoding === undefined ? undefined : fs.readFileSync(path, encoding)
   }
-  const node = new Map<string, FSTree>()
+  const node = new Map<string, FSTree<string | undefined>>()
   for (const ent of fs.readdirSync(path, { encoding, withFileTypes: true })) {
     node.set(ent.name, read(ent, encoding))
   }

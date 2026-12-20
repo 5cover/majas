@@ -9,9 +9,9 @@ import type { FSTree } from '../fstree.js'
 import { normalizePartial } from '../util/misc.js'
 import { compareCodePoints as compare } from '../util/string.js'
 
-export interface FSTreeNode {
+export interface FSTreeNode<File = string> {
   title: string
-  children: FSTree
+  children: FSTree<File>
 }
 
 export interface Options {
@@ -35,7 +35,7 @@ export const DefaultOptions = {
   filename: title => title,
 } as const satisfies Options
 
-export default class Filesystem extends FormatterBase<FSTreeNode, FSTree> {
+export default class Filesystem extends FormatterBase<FSTreeNode<string | undefined>, FSTree> {
   private readonly options: Readonly<Options>
   private readonly allowRenaming: boolean
   constructor(format: Format, options?: Readonly<Partial<Options>>) {
@@ -63,7 +63,7 @@ export default class Filesystem extends FormatterBase<FSTreeNode, FSTree> {
       throw new Error('content filename must be a single nonempty filename')
   }
 
-  protected override parseImpl(input: FSTreeNode): IRNode {
+  protected override parseImpl(input: FSTreeNode<string | undefined>): IRNode {
     const stripHeader = (content: string, title?: string, index?: number): string => {
       const header = this.options.header?.(title, index) ?? ''
       if (!content.startsWith(header)) throw new Error(`Missing configured header for ${title ?? 'root'}`)
@@ -71,11 +71,12 @@ export default class Filesystem extends FormatterBase<FSTreeNode, FSTree> {
       if (!this.options.trailingNewline || !body.endsWith('\n')) return body
       return body.slice(0, body.endsWith('\r\n') ? -2 : -1)
     }
-    const walk = (tree: FSTree, title?: string, index?: number): IRNode => {
-      if (typeof tree === 'string') return { title, content: stripHeader(tree, title, index) }
+    const walk = (tree: FSTree<string | undefined>, title?: string, index?: number): IRNode => {
+      if (!(tree instanceof Map))
+        return { title, content: tree === undefined ? undefined : stripHeader(tree, title, index) }
       const candidates = Array.from(tree.entries()).filter(
         ([name, value]) =>
-          typeof value === 'string' &&
+          !(value instanceof Map) &&
           (this.options.contentFilename !== undefined
             ? name === this.options.contentFilename
             : path.parse(name).name === this.options.baseFilename)
@@ -99,12 +100,12 @@ export default class Filesystem extends FormatterBase<FSTreeNode, FSTree> {
           numbers.add(match[1])
           bare = match[2]
         }
-        const childTitle = typeof value === 'string' ? path.parse(bare).name : bare
+        const childTitle = value instanceof Map ? bare : path.parse(bare).name
         return walk(value, childTitle, i + 1)
       })
       return {
         title,
-        content: content ? stripHeader(content[1] as string, title, index) : undefined,
+        content: typeof content?.[1] === 'string' ? stripHeader(content[1], title, index) : undefined,
         children: { ordered: this.options.order !== 'ignore', items },
       }
     }

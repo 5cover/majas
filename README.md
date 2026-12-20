@@ -74,7 +74,7 @@ majas data.json --from json --to md
 ### Turn a folder of text files into a single Markdown document
 
 ```sh
-majas ./docs --from fs --to md
+majas ./docs --from fs --in-document --in-content --to md
 ```
 
 ### Convert from file (format inferred)
@@ -111,10 +111,10 @@ The repository's own [`majas.book.yaml`](majas.book.yaml) is a complete example:
 ### 1. Bootstrap a skeleton
 
 ```sh
-majas . -4 fs --in-mode tree --in-include '**/*.py' --in-exclude '**/migrations/**' -2 comp -o book.yaml
+majas . -4 fs --in-include '**/*.py' --in-exclude '**/migrations/**' -2 comp -o book.yaml
 ```
 
-Tree mode lists paths without opening any file. Inside a Git working tree, ignored untracked files are omitted. The skeleton records the root, the patterns and every selected file in sorted order:
+By default, filesystem input lists paths without reading file contents. Inside a Git working tree, ignored untracked files are omitted. The skeleton records the root, the patterns and every selected file in sorted order:
 
 ```yaml
 include:
@@ -199,29 +199,34 @@ majas book.yaml -4 comp -2 ir -o book.ir.json
 majas book.ir.json -4 ir -2 typ --out-preamble book -o book.typ
 ```
 
-Without a composition, literal mode publishes files in path order:
+Without a composition, `--in-content` publishes files in path order:
 
 ```sh
-majas . -4 fs --in-mode literal --in-include '**/*.py' -2 typ -o sources.typ
+majas . -4 fs --in-content --in-include '**/*.py' -2 typ -o sources.typ
 ```
 
-### Filesystem input modes
+### Filesystem input
 
-| `--in-mode`          | Meaning                                                                               |
-| -------------------- | ------------------------------------------------------------------------------------- |
-| `document` (default) | The existing document layout: content files, heading checks and ordering conventions. |
-| `literal`            | Each directory is a level and each regular file a leaf with its exact text.           |
-| `tree`               | Like `literal`, with paths and kinds only. No file is opened.                         |
+The two input flags are independent. `--in-document` interprets Majas's document layout: a directory's content file belongs to the directory rather than becoming a child, and section titles and order follow the document conventions. `--in-content` reads file contents. Without it, files are not opened for reading and nodes have no content.
 
-Literal and tree input share one discovery definition, also used by exhaustive compositions:
+| Input flags                  | Result                                                  | Replaces                                 |
+| ---------------------------- | ------------------------------------------------------- | ---------------------------------------- |
+| Neither (default)            | Discover paths without reading files.                   | `--in-mode tree`                         |
+| `--in-content`               | Discover paths and read each file's exact text.         | `--in-mode literal`                      |
+| `--in-document`              | Interpret the document structure without reading files. | New                                      |
+| `--in-document --in-content` | Rebuild a document from its layout and file contents.   | The old default and `--in-mode document` |
+
+**Breaking CLI change:** `--in-mode` has been removed. Add both flags to existing document reconstruction commands. If you previously passed a filename to `--in-content`, pass it to `--in-content-file` instead. Filesystem output options (including `--out-content`) and the `parseFilesystem` and `parseInventory` functions are unchanged.
+
+Without `--in-document`, filesystem input uses the same discovery rules as exhaustive compositions:
 
 - `--in-include` and `--in-exclude` are repeatable [picomatch](https://github.com/micromatch/picomatch) patterns, matched case-sensitively against `/`-separated paths relative to the input directory. Names beginning with a dot match like any other name, `**/*.py` also matches `manage.py`, includes form a union, and excludes win. Without includes, every file is selected.
 - Inside a Git working tree, including a directory below the repository root or a linked working tree, ignored untracked files are omitted, using Git itself. Tracked files stay eligible. `.git` entries are never candidates. If a detected repository cannot be evaluated, the command fails; `--in-no-git` turns Git filtering off.
 - Directory symbolic links are not followed. Links to files inside the root are allowed; dangling links and links leading outside the root are errors when they would be selected.
 - Siblings are sorted by Unicode code point, files and directories together. Directories without selected files are omitted. Names such as `content.md` or `10 intro` are ordinary.
-- Literal mode requires valid UTF-8 and keeps text exactly, including a byte order mark, line endings and the final newline. Narrow the selection to exclude other files.
+- With `--in-content`, discovery requires valid UTF-8 and keeps text exactly, including a byte order mark, line endings and the final newline. Narrow the selection to exclude other files.
 
-Document reconstruction options are rejected in literal and tree modes, and discovery options in document mode.
+Document reconstruction options require `--in-document`. Discovery options cannot be combined with `--in-document`.
 
 ## How it works
 
@@ -240,7 +245,7 @@ Document reconstruction options are rejected in literal and tree modes, and disc
 - Markdown output rejects untitled non-root nodes and headings deeper than level six. Use `--out-html` to render deeper headings as accessible HTML; use `--in-html` to parse the exact generated HTML heading form back into the hierarchy. HTML heading parsing is disabled by default and is also disabled when `--in-depth` is less than six.
 - Markdown-to-filesystem conversion stores root content in `content.md`. A section with children has a directory; a leaf is a file. A section with no body can omit its `content.md` when its heading is recoverable from its directory name and nesting. Otherwise, section content includes its original heading. When rebuilding, a directory without a content file is treated as a section without a body; the input directory itself is not a heading.
 - By default filesystem output checks that ordered siblings already sort by Unicode code point. Use `--out-order nums` when splitting and `--in-order nums` when rebuilding to preserve other orders with numeric prefixes. `order ignore` does not preserve order. With `check` or `ignore`, numeric-looking names are not interpreted.
-- Filesystem input detects a single file with basename `content` in each directory, regardless of extension. Multiple matches are an error. Set the same full filename using `--out-content` and `--in-content` to override this rule. Output otherwise uses the source format's native extension, or `.txt` if it has none.
+- With `--in-document`, filesystem input detects a single file with basename `content` in each directory, regardless of extension. Multiple matches are an error. Set the same full filename using `--out-content` and `--in-content-file` to override this rule. Output otherwise uses the source format's native extension, or `.txt` if it has none.
 - Markdown rebuilding requires each section file's leading heading to match its path by default. Use `--out-title heading` to trust the stored heading after an explicit filename transformation, or `--out-title filename` to accept ordinary files without headings. Unsafe names and collisions are errors by default.
 - CLI text output and generated files end in a newline by default. Use global `-n` or `--no-newline` to suppress adding one; existing trailing newlines are not removed. Markdown joins reuse existing line endings at section boundaries. The in-memory formatter API returns raw values without this CLI output policy.
 - Use `--out-relative` to rebase generated section files to H1; this changes original heading depths and cannot be combined with `--out-header`. A custom header must be supplied symmetrically as `--out-header` and `--in-header` to be stripped when rebuilding. The filesystem `--in-newline` option explicitly removes one trailing line ending per input file and may remove a pre-existing line ending. There is no filesystem-specific output newline option; global `-n` controls output.
