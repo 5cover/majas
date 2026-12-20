@@ -52,11 +52,11 @@ describe('composition CLI', () => {
     assert.equal(check.stderr, '')
   })
 
-  it('rejects a skeleton destination inside its own selection', () => {
+  it('warns for a skeleton destination inside its own selection', () => {
     const result = cli(checkout, ['.', '-4', 'fs', '--in-mode', 'tree', '-2', 'comp', '-o', 'book2.yaml'])
-    assert.equal(result.status, 1)
+    assert.equal(result.status, 0)
     assert.match(result.stderr, /would become part of the input/)
-    assert.equal(fs.existsSync(join(checkout, 'book2.yaml')), false)
+    assert.equal(fs.existsSync(join(checkout, 'book2.yaml')), true)
   })
 
   it('checks the worked edition and names a new eligible file', () => {

@@ -76,9 +76,10 @@ try {
     const emitter = output.create(formatOptions.output)
     const { pipeline, document } = await read(sourceFormat)
     if (o.out !== undefined && (await pipeline.claims?.(resolve(o.out))))
-      throw new DiagnosticError([
-        `output '${o.out}' would become part of the input it was generated from`,
-        '  Write it outside the selected tree or exclude it with a discovery pattern.',
+      console.error([
+        'warning:',
+        `output '${o.out}' would become part of the input it was generated from:`,
+        'write it outside the selected tree or exclude it with a discovery pattern.',
       ])
     await emitter.emit(document, o.out, o.newline)
   }

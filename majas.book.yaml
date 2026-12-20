@@ -21,6 +21,7 @@ contents:
     '': { path }
     README.md:
     AGENTS.md:
+    ROADMAP.md:
     majas.book.yaml:
   Documentation:
     '': { path }

@@ -170,13 +170,14 @@ describe('filesystem inventory CLI', () => {
     })
   })
 
-  it('rejects a destination that would join its own input', () => {
+  it('warns for a destination that would join its own input', () => {
     const result = cli(repo, '.', '-4', 'fs', '--in-mode', 'tree', '-2', 'ir', '-o', 'inventory.json')
-    assert.equal(result.status, 1)
+    assert.equal(result.status, 0)
     assert.match(result.stderr, /output 'inventory\.json' would become part of the input/)
     assert.equal(result.stdout, '')
-    assert.equal(fs.existsSync(join(repo, 'inventory.json')), false)
+    assert.equal(fs.existsSync(join(repo, 'inventory.json')), true)
     const ignored = cli(repo, '.', '-4', 'fs', '--in-mode', 'tree', '-2', 'ir', '-o', 'inventory.log')
+    assert.equal(ignored.stderr, '')
     assert.equal(ignored.status, 0, ignored.stderr)
     const filtered = cli(
       repo,
