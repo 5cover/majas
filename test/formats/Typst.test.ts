@@ -55,20 +55,17 @@ describe('Typst output', () => {
             content: hostile,
             metadata: { source: { kind: 'file', path: 'it"s/a.typ' } },
             derived: { language: 'typ' },
-            children: { ordered: true, items: [] },
           },
           {
             title: 'empty',
             content: '',
             metadata: { source: { kind: 'file', path: 'empty' } },
-            children: { ordered: true, items: [] },
           },
           {
             title: 'unread',
             metadata: { source: { kind: 'file', path: 'unread' } },
-            children: { ordered: true, items: [] },
           },
-          { content: 'untitled body', children: { ordered: true, items: [] } },
+          { content: 'untitled body' },
         ],
       },
     })
@@ -94,6 +91,56 @@ describe('Typst output', () => {
     assert.equal(emitTypst(parseIR(emitIR(doc)).root, builtinPreamble('book')), direct)
   })
 
+  it('embeds metadata without what only majas uses', () => {
+    const root: IRNode = {
+      metadata: { inventory: { root: '.', git: 'auto' } },
+      children: {
+        ordered: false,
+        items: [
+          {
+            title: 'a.s',
+            content: 'nop\n',
+            metadata: {
+              source: { kind: 'file', path: 'a.s' },
+              content: { language: 'asm', format: 'source' },
+              'x-review': { status: 'open' },
+            },
+          },
+          {
+            title: 'b.s',
+            content: '',
+            metadata: { source: { kind: 'file', path: 'b.s' }, content: { language: 'asm' } },
+          },
+          { title: 'empty', metadata: {} },
+        ],
+      },
+    }
+    assert.deepEqual(embedded(emitTypst(root, '')), {
+      children: {
+        ordered: false,
+        items: [
+          {
+            title: 'a.s',
+            content: 'nop\n',
+            metadata: {
+              source: { kind: 'file', path: 'a.s' },
+              content: { format: 'source' },
+              'x-review': { status: 'open' },
+            },
+            derived: { language: 'asm' },
+          },
+          {
+            title: 'b.s',
+            content: '',
+            metadata: { source: { kind: 'file', path: 'b.s' } },
+            derived: { language: 'asm' },
+          },
+          { title: 'empty', metadata: {} },
+        ],
+      },
+    })
+  })
+
   it('renders metadata-free documents', () => {
     const program = emitTypst(parseMarkdown('Intro\n\n# A\n\nText\n\n## B').root, builtinPreamble('default'))
     assert.deepEqual(embedded(program), {
@@ -104,7 +151,7 @@ describe('Typst output', () => {
           {
             title: 'A',
             content: 'Text',
-            children: { ordered: true, items: [{ title: 'B', children: { ordered: true, items: [] } }] },
+            children: { ordered: true, items: [{ title: 'B' }] },
           },
         ],
       },
@@ -115,7 +162,7 @@ describe('Typst output', () => {
     interface ViewNode {
       title?: string
       derived?: Record<string, unknown>
-      children: { items: ViewNode[] }
+      children?: { items: ViewNode[] }
     }
     const files = () =>
       new Map<string, string | Map<string, string>>([
@@ -126,7 +173,7 @@ describe('Typst output', () => {
     const publish = (yaml: string, tree = files()) =>
       embedded(emitTypst(parseComposition(yaml, () => treeCorpus(tree)).root, '')) as ViewNode
     const find = (node: ViewNode, title: string): ViewNode =>
-      node.title === title ? node : node.children.items.map(child => find(child, title)).find(Boolean)!
+      node.title === title ? node : (node.children?.items ?? []).map(child => find(child, title)).find(Boolean)!
 
     const edition = `style: { duplicates: true, hierarchy: unrestricted }
 presentation: { statistics: true }
@@ -148,13 +195,11 @@ contents:
       assert.deepEqual(find(root, 'd').derived?.statistics, {
         files: 1,
         lines: 1,
-        bytes: 2,
         display: { files: '1', lines: '1', size: '2 B' },
       })
       assert.deepEqual(find(root, 'Group').derived?.statistics, {
         files: 2,
         lines: 2,
-        bytes: 4,
         display: { files: '2', lines: '2', size: '4 B' },
       })
       assert.equal(find(root, 'a.py').derived?.statistics, undefined)
@@ -203,10 +248,10 @@ contents:
     it('indexes published files as their sorted directory tree', () => {
       const root = publish(edition)
       assert.deepEqual(root.derived?.fileIndex, [
-        { name: 'a.py', path: 'a.py', kind: 'file', depth: 0, occurrences: [0, 2] },
-        { name: 'd', path: 'd', kind: 'directory', depth: 0 },
-        { name: '\u00e9.txt', path: 'd/\u00e9.txt', kind: 'file', depth: 1, occurrences: [1] },
-        { name: 'z.txt', path: 'z.txt', kind: 'file', depth: 0, occurrences: [3] },
+        { name: 'a.py', kind: 'file', depth: 0, occurrences: [0, 2] },
+        { name: 'd', kind: 'directory', depth: 0 },
+        { name: '\u00e9.txt', kind: 'file', depth: 1, occurrences: [1] },
+        { name: 'z.txt', kind: 'file', depth: 0, occurrences: [3] },
       ])
       assert.deepEqual(
         ['a.py', '\u00e9.txt', 'Again', 'z.txt'].map(title => find(root, title).derived?.occurrence),
@@ -222,8 +267,10 @@ contents:
         tree as never
       )
       assert.deepEqual(
-        (root.derived?.fileIndex as { path: string; kind: string }[]).map(e => `${e.kind} ${e.path}`),
-        ['directory a', 'directory a/b', 'file a/b/c.py']
+        (root.derived?.fileIndex as { name: string; kind: string; depth: number }[]).map(
+          e => `${e.depth} ${e.kind} ${e.name}`
+        ),
+        ['0 directory a', '1 directory b', '2 file c.py']
       )
     })
 

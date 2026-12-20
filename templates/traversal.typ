@@ -28,8 +28,9 @@
   let result = none
   while stack.len() > 0 {
     let top = stack.last()
-    if top.next < top.node.children.items.len() {
-      let child = top.node.children.items.at(top.next)
+    let items = majas-children(top.node)
+    if top.next < items.len() {
+      let child = items.at(top.next)
       stack.at(-1).next += 1
       // A file occurrence listed in the file index is marked at the start of its body, after its heading.
       let occurrence = majas-derived(child).at("occurrence", default: none)

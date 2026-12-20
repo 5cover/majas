@@ -74,16 +74,16 @@ The traversal renders a node's own body (one of the last three functions, or not
 
 ### Data view
 
-Every node is a dictionary with optional `title`, `content`, `metadata` and `derived` keys, and `children: (ordered: bool, items: array)`, which is empty for leaves. An absent key stays absent, and metadata is the node's JSON data, including unknown namespaces. The same view is used at every depth.
+Every node is a dictionary with optional `title`, `content`, `metadata`, `derived` and `children` keys; `children: (ordered: bool, items: array)` is present only for nodes with children. An absent key stays absent. `metadata` is the node's JSON data, including unknown namespaces, without what only majas uses: the `inventory` record, and `content.language`, which is resolved into `derived.language`. A metadata object emptied by these removals is omitted; an empty one in the IR is kept. The same view is used at every depth.
 
 `derived` holds what majas computed from the tree, when requested:
 
-| Key          | Node                                                | Value                                                                                                                                                 |
-| ------------ | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `language`   | File                                                | The highlighting language: `content.language`, or the extension of the source file name when it has one.                                              |
-| `occurrence` | File, with a file index                             | Number of the occurrence in reading order, from 0.                                                                                                    |
-| `statistics` | Level with children, with `presentation.statistics` | `files`, and `lines` and `bytes` when every content is known, with `display` strings `files`, `lines` and `size` formatted for the document language. |
-| `fileIndex`  | Root, with `navigation.fileIndex`                   | Entries in tree order: `name`, `path`, `kind` (`file` or `directory`), `depth` from 0, and `occurrences` for files.                                   |
+| Key          | Node                                                | Value                                                                                                                                     |
+| ------------ | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `language`   | File                                                | The highlighting language: `content.language`, or the extension of the source file name when it has one.                                  |
+| `occurrence` | File, with a file index                             | Number of the occurrence in reading order, from 0.                                                                                        |
+| `statistics` | Level with children, with `presentation.statistics` | `files`, and `lines` when every content is known, with `display` strings `files`, `lines` and `size` formatted for the document language. |
+| `fileIndex`  | Root, with `navigation.fileIndex`                   | Entries in tree order: `name`, `kind` (`file` or `directory`), `depth` from 0, and `occurrences` for files.                               |
 
 Derived values are embedded only when the document requests them, except `language`, which every listing uses, so templates decide from their presence. Omitting values nobody requested keeps the generated document small.
 
@@ -103,6 +103,7 @@ The program defines these functions before the preamble; preambles may use them.
 | `majas-listing-text(node)`                       | The content without its final line ending.                                                                                                                                                                                       |
 | `majas-document(node)`, `majas-navigation(node)` | The root's `document` and `navigation` namespaces.                                                                                                                                                                               |
 | `majas-text-language`                            | A dictionary of `text` arguments (`lang`, `region`) for the root's `document.language`, parsed by majas with `Intl.Locale`; empty when there is no language or Typst cannot use it. Use it as `set text(..majas-text-language)`. |
+| `majas-children(node)`                           | The children of the node in order, empty for a leaf.                                                                                                                                                                             |
 | `majas-derived(node)`                            | The node's `derived` values, or an empty dictionary.                                                                                                                                                                             |
 | `majas-statistics(node)`                         | The statistics of the node as content, its parts separated by middle dots, or `none` when not requested.                                                                                                                         |
 | `majas-file-index(root)`                         | The file index as content, with links to every occurrence, or `none` when not requested or empty.                                                                                                                                |

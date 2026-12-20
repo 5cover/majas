@@ -1,5 +1,8 @@
 // Public helpers available to preambles. Every node is a dictionary with optional `title`, `content` and `metadata`
-// keys, and `children: (ordered: bool, items: array)`.
+// keys; nodes with children also have `children: (ordered: bool, items: array)`.
+
+// The children of a node in order, empty for a leaf.
+#let majas-children(node) = node.at("children", default: (items: ())).items
 
 #let majas-metadata(node, namespace) = node.at("metadata", default: (:)).at(namespace, default: (:))
 

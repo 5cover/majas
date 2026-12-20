@@ -17,7 +17,6 @@ export function builtinPreamble(name: (typeof BuiltinPreambles)[number]): string
 /** One line of the file index: a directory or a file, in tree order, with the occurrences of a file. */
 interface IndexEntry {
   name: string
-  path: string
   kind: 'file' | 'directory'
   depth: number
   occurrences?: number[]
@@ -27,7 +26,6 @@ interface IndexEntry {
 interface Statistics {
   files: number
   lines?: number
-  bytes?: number
   display: { files: string; lines?: string; size?: string }
 }
 
@@ -45,7 +43,7 @@ interface View {
   content?: string
   metadata?: object
   derived?: Derived
-  children: { ordered: boolean; items: View[] }
+  children?: { ordered: boolean; items: View[] }
 }
 
 interface Totals {
@@ -61,7 +59,24 @@ function countLines(text: string) {
 }
 
 /**
- * Builds the data view passed to preambles. Absent children become an empty ordered collection. File occurrences are
+ * The metadata embedded for templates: the node's metadata without what only majas uses, the inventory record and the
+ * language hint already resolved into `derived.language`. Metadata emptied by these removals is omitted.
+ */
+function embeddedMetadata(metadata: PublicationMetadata | undefined): object | undefined {
+  if (metadata === undefined) return undefined
+  const copy = { ...metadata }
+  delete copy.inventory
+  if (copy.content?.language !== undefined) {
+    const content = { ...copy.content }
+    delete content.language
+    if (Object.keys(content).length) copy.content = content
+    else delete copy.content
+  }
+  return Object.keys(copy).length || !Object.keys(metadata).length ? copy : undefined
+}
+
+/**
+ * Builds the data view passed to preambles. Leaves have no children collection. File occurrences are
  * numbered in reading order when the root requests a file index, and levels requesting statistics receive the totals
  * of their subtree, counting every occurrence.
  */
@@ -101,7 +116,7 @@ function view(root: IRNode<PublicationMetadata>, locale: string): View {
     if (node !== root && items.length && node.metadata?.presentation?.statistics === true)
       derived.statistics = {
         files: totals.files,
-        ...(totals.complete && { lines: totals.lines, bytes: totals.bytes }),
+        ...(totals.complete && { lines: totals.lines }),
         display: {
           files: numbers.format(totals.files),
           ...(totals.complete && {
@@ -111,13 +126,14 @@ function view(root: IRNode<PublicationMetadata>, locale: string): View {
         },
       }
     if (node === root && indexed) derived.fileIndex = fileIndex(occurrences)
+    const metadata = embeddedMetadata(node.metadata)
     return [
       {
         ...(node.title !== undefined && { title: node.title }),
         ...(node.content !== undefined && { content: node.content }),
-        ...(node.metadata !== undefined && { metadata: node.metadata }),
+        ...(metadata !== undefined && { metadata }),
         ...(Object.keys(derived).length && { derived }),
-        children: { ordered: items.length ? node.children!.ordered : true, items: children },
+        ...(items.length && { children: { ordered: node.children!.ordered, items: children } }),
       },
       totals,
     ]
@@ -148,20 +164,19 @@ function fileIndex(occurrences: readonly { path: string; id: number }[]): IndexE
     directory.files.set(file, [...(directory.files.get(file) ?? []), id])
   }
   const entries: IndexEntry[] = []
-  const flatten = (directory: IndexDirectory, prefix: string, depth: number) => {
+  const flatten = (directory: IndexDirectory, depth: number) => {
     const names = [...new Set([...directory.directories.keys(), ...directory.files.keys()])].sort(compareCodePoints)
     for (const name of names) {
-      const path = prefix ? `${prefix}/${name}` : name
       const sub = directory.directories.get(name)
       if (sub) {
-        entries.push({ name, path, kind: 'directory', depth })
-        flatten(sub, path, depth + 1)
+        entries.push({ name, kind: 'directory', depth })
+        flatten(sub, depth + 1)
       }
       const ids = directory.files.get(name)
-      if (ids) entries.push({ name, path, kind: 'file', depth, occurrences: ids })
+      if (ids) entries.push({ name, kind: 'file', depth, occurrences: ids })
     }
   }
-  flatten(top, '', 0)
+  flatten(top, 0)
   return entries
 }
 
