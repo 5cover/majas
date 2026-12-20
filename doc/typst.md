@@ -85,6 +85,8 @@ Every node is a dictionary with optional `title`, `content`, `metadata` and `der
 | `statistics` | Level with children, with `presentation.statistics` | `files`, and `lines` and `bytes` when every content is known, with `display` strings `files`, `lines` and `size` formatted for the document language. |
 | `fileIndex`  | Root, with `navigation.fileIndex`                   | Entries in tree order: `name`, `path`, `kind` (`file` or `directory`), `depth` from 0, and `occurrences` for files.                                   |
 
+Derived values are embedded only when the document requests them, except `language`, which every listing uses, so templates decide from their presence. Omitting values nobody requested keeps the generated document small.
+
 The traversal starts the body of every indexed file occurrence with an invisible `metadata` element holding its occurrence number and labeled `<majas-occurrence>`, so page references point after the heading.
 
 ### Helpers
